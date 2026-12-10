@@ -65,12 +65,13 @@ services — it just runs.
 | Demo data → your API | `lib/mock-data.ts` — keep the exported types as your contract |
 | New page | Create `app/(dashboard)/your-page/page.tsx`, add one menu entry |
 
-## Lite vs. Pro — the smart-choice table
+## Ordexa Pro
 
-Lite is genuinely useful on its own. When your project grows past one
-dashboard, [**Ordexa Pro**](https://devforge.systems/products/ordexa?utm_source=ordexa-lite) is the same
-architecture with the rest of the app already built — buying it is cheaper
-than one afternoon of your time:
+Lite is the free core of [**Ordexa Pro**](https://devforge.systems/products/ordexa?utm_source=ordexa-lite):
+the same architecture with the rest of the app already built. Try the
+[Pro live demo](https://demos.devforge.systems/ordexa) first, or
+[get Ordexa Pro](https://devforge.systems/products/ordexa?utm_source=ordexa-lite).
+What Pro adds to Lite:
 
 | | Lite (free) | [Pro](https://devforge.systems/products/ordexa?utm_source=ordexa-lite) |
 | --- | :-: | :-: |
