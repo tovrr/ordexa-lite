@@ -48,12 +48,31 @@ commercial template** — same architecture, same code quality, no strings:
 ```bash
 git clone https://github.com/tovrr/ordexa-lite
 cd ordexa-lite
-npm install
+npm ci          # or `npm install`
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). No env vars, no external
+Requires Node.js 20.9 or newer. Open [http://localhost:3000](http://localhost:3000)
+(the dashboard is at `/`, the login page at `/login`). No env vars, no external
 services — it just runs.
+
+### Production build
+
+```bash
+npm run build
+npm start       # serves on http://localhost:3000 (PORT=4000 npm start to change it)
+```
+
+### Checks
+
+```bash
+npm run lint
+npx next typegen && npx tsc --noEmit   # typecheck
+```
+
+`npx next typegen` generates the `LayoutProps` route types used by the
+layouts. On a fresh clone, run it (or `npm run dev` / `npm run build` once)
+before `tsc`, otherwise `tsc` reports `Cannot find name 'LayoutProps'`.
 
 ## Customizing
 
