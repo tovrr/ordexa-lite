@@ -4,6 +4,12 @@ All notable changes to Ordexa Lite are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- README: quickstart now documents `npm ci`, the Node.js 20.9+ requirement, `npm run build` / `npm start`, and the typecheck command (`npx next typegen` is needed before `tsc` on a fresh clone).
+
 ## [1.0.0] - 2026-08-08
 
 Initial release — the free core of Ordexa Pro v1.4.0.
