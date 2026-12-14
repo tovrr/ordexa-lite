@@ -99,7 +99,8 @@
   --accent-foreground: oklch(0.96 0.003 286);
 
   --destructive: oklch(0.66 0.19 25);
-  --destructive-foreground: oklch(0.985 0.002 286);
+  /* Dark text: white on this lighter red is only ~3.3:1 (WCAG AA needs 4.5). */
+  --destructive-foreground: oklch(0.15 0.006 286);
 
   /* Alpha borders keep lines subtle on any dark surface. */
   --border: oklch(1 0 0 / 10%);
@@ -149,10 +150,10 @@
 }
 
 .theme-orange {
-  --primary: oklch(0.6 0.19 40);
-  --ring: oklch(0.6 0.19 40);
-  --sidebar-primary: oklch(0.6 0.19 40);
-  --sidebar-ring: oklch(0.6 0.19 40);
+  --primary: oklch(0.57 0.19 40);
+  --ring: oklch(0.57 0.19 40);
+  --sidebar-primary: oklch(0.57 0.19 40);
+  --sidebar-ring: oklch(0.57 0.19 40);
 }
 .dark.theme-orange {
   --primary: oklch(0.72 0.17 45);
