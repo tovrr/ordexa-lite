@@ -9,6 +9,7 @@ follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Base tests (`npm test`, Node built-in runner, no new dependency): login schema through `zodResolver` (@hookform/resolvers 7) and server rendering of the login, 404 and dashboard pages. `loginSchema` is now exported.
+- Test: the server-rendered sidebar emits one `target="_blank" rel="noreferrer"` anchor to the configured store URL per Pro entry (complements the config-level purchase-link guards).
 
 ### Changed
 
