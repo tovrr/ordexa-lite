@@ -18,7 +18,6 @@ const CommandMenuDialog = dynamic(
   { ssr: false }
 );
 
-
 /**
  * Global search rendered as a command palette (⌘K / Ctrl+K).
  *
@@ -31,6 +30,8 @@ export function CommandMenu() {
   const [open, setOpen] = React.useState(false);
   // Mounted on first open and kept mounted afterwards (preserves close animation).
   const [loaded, setLoaded] = React.useState(false);
+
+  const preload = React.useCallback(() => setLoaded(true), []);
 
   const toggle = React.useCallback((next: boolean | ((o: boolean) => boolean)) => {
     setLoaded(true);
@@ -55,8 +56,8 @@ export function CommandMenu() {
         variant="outline"
         className="text-muted-foreground bg-muted/40 relative h-8 w-full max-w-64 justify-start rounded-md text-sm font-normal shadow-none sm:pe-12"
         onClick={() => toggle(true)}
-        onPointerEnter={() => setLoaded(true)}
-        onFocus={() => setLoaded(true)}
+        onPointerEnter={preload}
+        onFocus={preload}
       >
         <Search className="size-4" aria-hidden />
         <span className="hidden sm:inline-flex">Search...</span>
