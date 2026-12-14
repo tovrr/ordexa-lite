@@ -1,19 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { Search } from "lucide-react";
 
-import { isNavGroup, menuConfig } from "@/config/menu";
 import { Button } from "@/components/ui/button";
-import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+
+/**
+ * The dialog (cmdk + Radix Dialog + the menu items) is fetched on first use,
+ * not with the dashboard shell. `ssr: false` is fine: it is closed on load.
+ */
+const CommandMenuDialog = dynamic(
+  () =>
+    import("@/components/layout/command-menu-dialog").then(
+      (m) => m.CommandMenuDialog
+    ),
+  { ssr: false }
+);
 
 /**
  * Global search rendered as a command palette (⌘K / Ctrl+K).
@@ -24,35 +27,37 @@ import {
  * `CommandGroup`s below the generated ones.
  */
 export function CommandMenu() {
-  const router = useRouter();
   const [open, setOpen] = React.useState(false);
+  // Mounted on first open and kept mounted afterwards (preserves close animation).
+  const [loaded, setLoaded] = React.useState(false);
+
+  const preload = React.useCallback(() => setLoaded(true), []);
+
+  const toggle = React.useCallback((next: boolean | ((o: boolean) => boolean)) => {
+    setLoaded(true);
+    setOpen(next);
+  }, []);
 
   // Global keyboard shortcut: ⌘K (macOS) / Ctrl+K (Windows, Linux).
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        setOpen((open) => !open);
+        toggle((open) => !open);
       }
     };
     document.addEventListener("keydown", down);
     return () => document.removeEventListener("keydown", down);
-  }, []);
-
-  const runCommand = React.useCallback(
-    (command: () => void) => {
-      setOpen(false);
-      command();
-    },
-    [setOpen]
-  );
+  }, [toggle]);
 
   return (
     <>
       <Button
         variant="outline"
         className="text-muted-foreground bg-muted/40 relative h-8 w-full max-w-64 justify-start rounded-md text-sm font-normal shadow-none sm:pe-12"
-        onClick={() => setOpen(true)}
+        onClick={() => toggle(true)}
+        onPointerEnter={preload}
+        onFocus={preload}
       >
         <Search className="size-4" aria-hidden />
         <span className="hidden sm:inline-flex">Search...</span>
@@ -60,50 +65,7 @@ export function CommandMenu() {
           <span className="text-xs">⌘</span>K
         </kbd>
       </Button>
-      <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Type a command or search..." />
-        <CommandList>
-          <CommandEmpty>No results found.</CommandEmpty>
-          {menuConfig.sections.map((section, index) => (
-            <CommandGroup
-              key={section.title ?? index}
-              heading={section.title}
-            >
-              {section.items.flatMap((entry) =>
-                !isNavGroup(entry) && entry.external
-                  ? []
-                  : isNavGroup(entry)
-                  ? entry.items.map((sub) => (
-                      <CommandItem
-                        key={`${entry.title}-${sub.title}`}
-                        value={`${entry.title} ${sub.title}`}
-                        onSelect={() =>
-                          runCommand(() => router.push(sub.href))
-                        }
-                      >
-                        <entry.icon />
-                        <span>
-                          {entry.title} / {sub.title}
-                        </span>
-                      </CommandItem>
-                    ))
-                  : [
-                      <CommandItem
-                        key={entry.title}
-                        value={entry.title}
-                        onSelect={() =>
-                          runCommand(() => router.push(entry.href))
-                        }
-                      >
-                        <entry.icon />
-                        <span>{entry.title}</span>
-                      </CommandItem>,
-                    ]
-              )}
-            </CommandGroup>
-          ))}
-        </CommandList>
-      </CommandDialog>
+      {loaded && <CommandMenuDialog open={open} onOpenChange={setOpen} />}
     </>
   );
 }
