@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label";
  * Login form validation schema (Zod). Extend as needed — e.g. add
  * `rememberMe: z.boolean()` — and the form values type follows.
  */
-const loginSchema = z.object({
+export const loginSchema = z.object({
   email: z.email("Enter a valid email address."),
   password: z.string().min(8, "Password must be at least 8 characters."),
 });

@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Base tests (`npm test`, Node built-in runner, no new dependency): login schema through `zodResolver` (@hookform/resolvers 7) and server rendering of the login, 404 and dashboard pages. `loginSchema` is now exported.
+
 ### Fixed
 
 - README: quickstart now documents `npm ci`, the Node.js 20.9+ requirement, `npm run build` / `npm start`, and the typecheck command (`npx next typegen` is needed before `tsc` on a fresh clone).
