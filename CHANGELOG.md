@@ -10,6 +10,10 @@ follow [Semantic Versioning](https://semver.org/).
 
 - Base tests (`npm test`, Node built-in runner, no new dependency): login schema through `zodResolver` (@hookform/resolvers 7) and server rendering of the login, 404 and dashboard pages. `loginSchema` is now exported.
 
+### Changed
+
+- Performance: the revenue chart (recharts) and the ⌘K command palette are now lazy-loaded chunks. Initial JS of the dashboard drops from ~409 kB to ~285 kB gzip, measured on a local production build.
+
 ### Fixed
 
 - README: quickstart now documents `npm ci`, the Node.js 20.9+ requirement, `npm run build` / `npm start`, and the typecheck command (`npx next typegen` is needed before `tsc` on a fresh clone).
