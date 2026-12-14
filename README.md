@@ -67,6 +67,7 @@ npm start       # serves on http://localhost:3000 (PORT=4000 npm start to change
 
 ```bash
 npm run lint
+npm test
 npx next typegen && npx tsc --noEmit   # typecheck
 ```
 
