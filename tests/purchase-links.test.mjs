@@ -44,6 +44,7 @@ test("README and FUNDING.yml repeat exactly the configured store URL", async () 
 test("rendered sidebar: every Pro entry is an anchor to the store, new tab, noreferrer", async () => {
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
+  // Private Next paths: if a Next bump moves them, update these two imports only.
   const { PathnameContext } = await import("next/dist/shared/lib/hooks-client-context.shared-runtime.js");
   const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime.js");
   const { SidebarProvider } = await import("@/components/ui/sidebar.tsx");
@@ -67,6 +68,7 @@ test("rendered sidebar: every Pro entry is an anchor to the store, new tab, nore
     .flatMap((s) => s.items)
     .flatMap((i) => ("items" in i ? i.items : [i]))
     .filter((i) => i.badge === "Pro").length;
+  assert.ok(proCount > 0, "no Pro entries found");
   const anchors = [...html.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]);
   const store = anchors.filter((a) => a.includes(`href="${siteConfig.links.pro.replace(/&/g, "&amp;")}"`));
   assert.equal(store.length, proCount, "rendered store anchors differ from Pro entries");
