@@ -15,7 +15,7 @@ test("root metadata: title, description and Open Graph / Twitter tags reuse site
   assert.equal(og.siteName, siteConfig.name);
   assert.equal(og.title, siteConfig.name);
   assert.equal(og.description, siteConfig.description);
-  assert.equal(og.url, siteConfig.url);
+  assert.equal(og.url, undefined, "og:url would be inherited by every page");
 
   assert.equal(metadata.twitter.card, "summary");
   assert.equal(metadata.twitter.title, siteConfig.name);
