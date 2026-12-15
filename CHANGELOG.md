@@ -8,6 +8,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- End-to-end tests of the demo (`tests/e2e.test.mjs`, no new dependency, no browser): starts `next start` on 127.0.0.1 and checks the sign-in page, the dashboard (KPIs, revenue card, every mock order with customer, status, amount and row actions), the sidebar cookie, the 404 page and share metadata. Skipped when there is no build; the CI `test` job now builds first. No text changed.
 - Share metadata (no text changed): Open Graph (`website`, name, description; no `og:url`, so crawlers use each page's own URL) and Twitter `summary` card on every page, reusing `config/site.ts` (`config/metadata.ts`). Covered by `tests/metadata.test.mjs`, which also guards the title template, description and absolute https URL.
 - Static demo export: `STATIC_EXPORT=1 npm run build` writes a deployable static site to `out/` (documented in the README). The default build is unchanged; in the export the sidebar always starts expanded.
 - Base tests (`npm test`, Node built-in runner, no new dependency): login schema through `zodResolver` (@hookform/resolvers 7) and server rendering of the login, 404 and dashboard pages. `loginSchema` is now exported.
