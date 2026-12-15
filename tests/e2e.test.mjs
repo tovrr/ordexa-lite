@@ -1,18 +1,41 @@
 // End-to-end checks of the demo against a real production server
-// (`next start` on 127.0.0.1, never a public host). Needs `npm run build`
-// first; without a build the suite is skipped, so `npm test` still works on a
-// fresh clone. No browser, no new dependency: plain HTTP + HTML assertions.
+// (`next start` on 127.0.0.1, never a public host). Needs a build that matches
+// the current code (`npm run build`). On a fresh clone, or when the build is
+// older than the sources, the suite is skipped with a loud warning so
+// `npm test` still works locally. Set E2E_REQUIRE=1 (CI should) to turn that
+// skip into a failure. No browser, no new dependency: plain HTTP + HTML assertions.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const built = existsSync(path.join(root, ".next", "BUILD_ID"));
-const skip = built ? false : "no production build (.next/BUILD_ID): run `npm run build` first";
+const buildId = path.join(root, ".next", "BUILD_ID");
+
+// Newest mtime among the files that feed the build.
+const newestSource = (p) => {
+  const st = statSync(p, { throwIfNoEntry: false });
+  if (!st) return 0;
+  if (!st.isDirectory()) return st.mtimeMs;
+  return readdirSync(p).reduce((m, f) => Math.max(m, newestSource(path.join(p, f))), 0);
+};
+
+const sources = ["app", "components", "lib", "hooks", "config", "public", "next.config.ts", "package.json"];
+const problem = !existsSync(buildId)
+  ? "no production build (.next/BUILD_ID)"
+  : sources.reduce((m, f) => Math.max(m, newestSource(path.join(root, f))), 0) > statSync(buildId).mtimeMs
+    ? "the production build is older than the sources (stale .next/BUILD_ID)"
+    : null;
+const built = problem === null;
+const skip = built ? false : `${problem}: run \`npm run build\` first`;
+if (!built) console.warn(`\n!!! e2e SKIPPED: ${skip} !!!\n`);
+
+test("e2e: a current production build exists (checked only when E2E_REQUIRE=1)", { skip: !process.env.E2E_REQUIRE }, () => {
+  assert.ok(built, skip || "build ok");
+});
 
 let server;
 let base;
