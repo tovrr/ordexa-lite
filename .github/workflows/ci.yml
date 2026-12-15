@@ -61,8 +61,6 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      # tests/e2e.test.mjs starts `next start` and is skipped without a build.
-      - run: npm run build
       - run: npm test
 
   static-export:
