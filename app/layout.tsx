@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
-import { siteConfig } from "@/config/site";
+import { rootMetadata } from "@/config/metadata";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 
 import "./globals.css";
@@ -16,18 +16,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-/**
- * Global metadata, driven by `config/site.ts`. Page-level `metadata` exports
- * plug their title into the `%s` template automatically.
- */
-export const metadata: Metadata = {
-  title: {
-    default: siteConfig.name,
-    template: `%s | ${siteConfig.name}`,
-  },
-  description: siteConfig.description,
-  metadataBase: new URL(siteConfig.url),
-};
+/** Global metadata lives in `config/metadata.ts` (driven by `config/site.ts`). */
+export const metadata: Metadata = rootMetadata;
 
 /**
  * Root layout: fonts + theme provider only.
