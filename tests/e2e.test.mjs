@@ -23,7 +23,7 @@ const newestSource = (p) => {
   return readdirSync(p).reduce((m, f) => Math.max(m, newestSource(path.join(p, f))), 0);
 };
 
-const sources = ["app", "components", "lib", "hooks", "config", "public", "next.config.ts", "package.json"];
+const sources = ["app", "components", "lib", "hooks", "config", "public", "next.config.ts", "package.json", "package-lock.json", "tsconfig.json", "postcss.config.mjs"];
 const problem = !existsSync(buildId)
   ? "no production build (.next/BUILD_ID)"
   : sources.reduce((m, f) => Math.max(m, newestSource(path.join(root, f))), 0) > statSync(buildId).mtimeMs
@@ -62,9 +62,14 @@ before(async () => {
   server = spawn(
     process.execPath,
     [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-H", "127.0.0.1", "-p", String(port)],
-    { cwd: root, stdio: "ignore", env: { ...process.env, NODE_ENV: "production" } },
+    { cwd: root, stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, NODE_ENV: "production" } },
   );
+  let stderr = "";
+  server.stderr.on("data", (d) => (stderr += d));
+  let exited = null;
+  server.once("exit", (code, signal) => (exited = `exit code ${code}, signal ${signal}`));
   for (let i = 0; i < 100; i++) {
+    if (exited) throw new Error(`next start exited early (${exited}): ${stderr.trim()}`);
     try {
       await fetch(base + "/login");
       return;
