@@ -15,8 +15,12 @@ import { Header } from "@/components/layout/header";
 export default async function DashboardLayout({
   children,
 }: LayoutProps<"/">) {
-  const cookieStore = await cookies();
-  const sidebarState = cookieStore.get("sidebar_state")?.value;
+  // A static export (STATIC_EXPORT=1) has no request to read cookies from:
+  // the sidebar then always starts expanded.
+  const sidebarState =
+    process.env.STATIC_EXPORT === "1"
+      ? undefined
+      : (await cookies()).get("sidebar_state")?.value;
   const defaultOpen = sidebarState === undefined || sidebarState === "true";
 
   return (

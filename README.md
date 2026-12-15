@@ -63,6 +63,22 @@ npm run build
 npm start       # serves on http://localhost:3000 (PORT=4000 npm start to change it)
 ```
 
+### Static demo export
+
+Lite has no API routes or server-only features, so the demo can be served
+from any static host (Netlify, GitHub Pages, S3, `python3 -m http.server`):
+
+```bash
+STATIC_EXPORT=1 npm run build   # writes the static site to ./out
+npx serve out                   # or any static file server, to preview it
+```
+
+`STATIC_EXPORT=1` switches on `output: "export"` (see `next.config.ts`).
+Without it, the build is the regular server build above. Differences in the
+static site: the sidebar always starts expanded (its saved state is read from
+a cookie by the server, which a static site doesn't have), and `/login` is
+served as `/login/`. Deploying `out/` is up to you; nothing here publishes it.
+
 ### Checks
 
 ```bash
