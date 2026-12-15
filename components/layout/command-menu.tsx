@@ -60,7 +60,7 @@ export function CommandMenu() {
         onFocus={preload}
       >
         <Search className="size-4" aria-hidden />
-        <span className="hidden sm:inline-flex">Search...</span>
+        <span className="sr-only sm:not-sr-only sm:inline-flex">Search...</span>
         <kbd className="bg-muted pointer-events-none absolute top-1.5 end-1.5 hidden h-5 items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium select-none sm:flex">
           <span className="text-xs">⌘</span>K
         </kbd>

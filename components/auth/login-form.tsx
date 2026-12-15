@@ -85,10 +85,11 @@ export function LoginForm() {
               placeholder="you@company.com"
               autoComplete="email"
               aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? "email-error" : undefined}
               {...register("email")}
             />
             {errors.email ? (
-              <p className="text-destructive text-xs">
+              <p id="email-error" role="alert" className="text-destructive text-xs">
                 {errors.email.message}
               </p>
             ) : null}
@@ -108,10 +109,11 @@ export function LoginForm() {
               type="password"
               autoComplete="current-password"
               aria-invalid={!!errors.password}
+              aria-describedby={errors.password ? "password-error" : undefined}
               {...register("password")}
             />
             {errors.password ? (
-              <p className="text-destructive text-xs">
+              <p id="password-error" role="alert" className="text-destructive text-xs">
                 {errors.password.message}
               </p>
             ) : null}

@@ -17,6 +17,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Accessibility (no visible text changed): dark-theme destructive buttons and the orange light preset now reach WCAG AA 4.5:1 text contrast; login errors are linked to their inputs (`aria-describedby`) and announced (`role="alert"`); the ⌘K trigger keeps its name on small screens and the palette input has an accessible name. Covered by `tests/a11y.test.mjs`.
 - README: quickstart now documents `npm ci`, the Node.js 20.9+ requirement, `npm run build` / `npm start`, and the typecheck command (`npx next typegen` is needed before `tsc` on a fresh clone).
 
 ## [1.0.0] - 2026-08-08
