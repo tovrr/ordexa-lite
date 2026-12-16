@@ -158,6 +158,14 @@ test("404: unknown route answers 404 with a link back to the dashboard", { skip 
   assert.match(html, /href="\/"/);
 });
 
+test("404: nested and unknown paths under real routes also answer 404", { skip }, async () => {
+  for (const p of ["/login/nope", "/a/b/c", "/orders"]) {
+    const { res, html } = await get(p);
+    assert.equal(res.status, 404, `${p} status`);
+    assert.match(html, /Page not found/, `${p} body`);
+  }
+});
+
 test("share metadata is served on both demo pages", { skip }, async () => {
   for (const p of ["/", "/login"]) {
     const { html } = await get(p);
