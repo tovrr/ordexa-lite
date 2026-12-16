@@ -40,7 +40,7 @@ export function UserNav({ variant }: UserNavProps) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {variant === "header" ? (
-          <Button variant="ghost" className="size-8 rounded-full p-0">
+          <Button variant="ghost" className="size-8 rounded-full p-0 max-md:size-11">
             <Avatar className="size-8">
               <AvatarFallback className="text-xs font-medium">
                 {currentUser.initials}

@@ -8,6 +8,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+
 - `sitemap.xml` and `robots.txt` (`app/sitemap.ts`, `app/robots.ts`; the repo had neither), built from `config/site.ts`, also emitted by the static export. Dead-link and sitemap tests (`tests/links.test.mjs`, plus a live check in the e2e suite): every internal link is an existing route (`#` stays the only placeholder), external links are parsable https URLs, README relative links and images exist, the sitemap lists exactly the public routes with unique absolute URLs. Offline, no new dependency, no text changed.
 - Tests for the 404 page and error handling (`tests/errors.test.mjs`, plus a nested-path 404 check in the e2e suite): dashboard error boundary and root `global-error` (message, digest or fallback, no raw error text leaked, "Try again" calls `reset`), client/server component guards, chrome-free 404 with one way back, and 404 status on nested unknown paths. Tests only, no text changed.
 - End-to-end tests of the demo (`tests/e2e.test.mjs`, no new dependency, no browser): starts `next start` on 127.0.0.1 and checks the sign-in page, the dashboard (KPIs, revenue card, every mock order with customer, status, amount and row actions), the sidebar cookie, the 404 page and share metadata. Skipped when there is no build (`npm run build` first). No text changed.
@@ -18,6 +19,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Below the `md` breakpoint (mobile only, desktop unchanged, no text changed): buttons, inputs, tab triggers, sidebar menu items and the sign-in links are at least 44 px tall (icon buttons 44x44); the header search is an icon button under `sm`; the page no longer scrolls sideways at 375 px (`min-w-0` on the sidebar inset).
 - Performance: the revenue chart (recharts) and the ⌘K command palette are now lazy-loaded chunks. Initial JS of the dashboard drops from ~409 kB to ~285 kB gzip, measured on a local production build.
 
 ### Fixed
