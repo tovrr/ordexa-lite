@@ -174,13 +174,13 @@ after(() => {
 
 // Opens `route` in a fresh 375x812 touch-emulated tab, runs `fn` with an
 // `evaluate(expression)` helper, then closes the tab.
-async function withPage(route, fn) {
+async function withPage(route, fn, width = WIDTH) {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   const cmd = (m, p) => send(m, p, sessionId);
   try {
     await cmd("Page.enable");
-    await cmd("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 2, mobile: true });
+    await cmd("Emulation.setDeviceMetricsOverride", { width, height: HEIGHT, deviceScaleFactor: 2, mobile: true });
     await cmd("Emulation.setTouchEmulationEnabled", { enabled: true });
     await cmd("Page.navigate", { url: base + route });
     for (let i = 0; i < 100; i++) {
@@ -204,7 +204,7 @@ async function withPage(route, fn) {
 // with their box, and the elements sticking out of the viewport.
 const MEASURE = (scope) => `(() => {
   const scope = document.querySelector(${JSON.stringify(scope)}) || document.body;
-  const sel = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=menuitem], [role=tab], [role=link], summary';
+  const sel = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], [role=combobox], [role=tab], [role=link], summary';
   const label = (e) => (e.getAttribute('aria-label') || e.textContent || e.getAttribute('name') || e.id || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
   const visible = (e) => {
     const r = e.getBoundingClientRect();
@@ -276,4 +276,99 @@ test(`mobile ${WIDTH}px /: the sidebar drawer opens, fits and has ${MIN_TARGET}p
     assert.deepEqual(tooSmall(m.targets), []);
     assert.deepEqual(m.out, []);
   });
+});
+
+// Menus, the palette and the drawer only exist once opened.
+const settle = () => new Promise((r) => setTimeout(r, 800)); // open animation
+
+async function waitFor(ev, expression, what) {
+  for (let i = 0; i < 50; i++) {
+    if (await ev(expression)) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.fail(`${what} did not appear`);
+}
+
+// Button whose text (screen-reader text included) contains `text`.
+const button = (text) =>
+  `[...document.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(text)}))`;
+
+async function assertOpenedTargets(ev, scope, minTargets) {
+  await waitFor(ev, `!!document.querySelector('${scope}')`, scope);
+  await settle();
+  const m = await ev(MEASURE(scope));
+  assert.ok(m.targets.length >= minTargets, `only ${m.targets.length} targets in ${scope}`);
+  assert.deepEqual(tooSmall(m.targets), []);
+}
+
+// Radix menus open on pointerdown, not on click().
+const pressMenu = (ev, trigger) =>
+  ev(`${trigger}.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))`);
+
+for (const [name, trigger, minTargets] of [
+  ["theme", button("Toggle theme"), 3],
+  ["user", button("Open user menu"), 3],
+  ["order row", button("Open actions for"), 3],
+  ["notifications", button("Notifications ("), 1],
+]) {
+  test(`mobile ${WIDTH}px /: the ${name} menu has ${MIN_TARGET}px tap targets`, { skip }, async () => {
+    await withPage("/", async (ev) => {
+      await pressMenu(ev, trigger);
+      await assertOpenedTargets(ev, "[data-slot=dropdown-menu-content]", minTargets);
+    });
+  });
+}
+
+test(`mobile ${WIDTH}px /: the command palette has ${MIN_TARGET}px tap targets`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await ev(`${button("Search...")}.click()`);
+    await waitFor(ev, `!!document.querySelector('[cmdk-item]')`, "the command palette");
+    await assertOpenedTargets(ev, "[data-slot=dialog-content]", 4);
+  });
+});
+
+async function openDrawer(ev) {
+  await ev(`document.querySelector('[data-sidebar=trigger]').click()`);
+  await waitFor(ev, `!!document.querySelector('[data-mobile=true] [data-sidebar=menu-button]')`, "the drawer");
+  await settle();
+}
+
+test(`mobile ${WIDTH}px /: the drawer user menu have ${MIN_TARGET}px tap targets`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await openDrawer(ev);
+    await pressMenu(ev, `document.querySelector('[data-mobile=true] [data-sidebar=footer] button')`);
+    await assertOpenedTargets(ev, "[data-slot=dropdown-menu-content]", 3);
+  });
+});
+
+test(`mobile ${WIDTH}px /: drawer badges are centred on their button`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await openDrawer(ev);
+    const offsets = await ev(`[...document.querySelectorAll('[data-mobile=true] [data-sidebar=menu-badge]')].map((b) => {
+      const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+      return mid(b) - mid(b.parentElement.querySelector('[data-sidebar=menu-button]'));
+    })`);
+    assert.ok(offsets.length > 0, "no badge found");
+    assert.deepEqual(offsets.filter((o) => Math.abs(o) > 1), []);
+  });
+});
+
+test(`mobile ${WIDTH}px /: the unread dot sits on the bell`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    const d = await ev(`(() => {
+      const b = ${button("Notifications (")};
+      const icon = b.querySelector('svg').getBoundingClientRect();
+      const dot = b.querySelector('span[aria-hidden]').getBoundingClientRect();
+      // Dot centre, as a fraction of the icon's box.
+      return { x: (dot.left + dot.width / 2 - icon.left) / icon.width, y: (dot.top + dot.height / 2 - icon.top) / icon.height };
+    })()`);
+    assert.ok(d.x > 0.5 && d.x <= 1 && d.y >= 0 && d.y < 0.5, `dot centre at ${JSON.stringify(d)} of the bell icon`);
+  });
+});
+
+test("mobile 320px /: no horizontal overflow", { skip }, async () => {
+  await withPage("/", async (ev) => {
+    const width = await ev(`Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)`);
+    assert.ok(width <= 320, `page is ${width}px wide`);
+  }, 320);
 });

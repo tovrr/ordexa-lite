@@ -8,7 +8,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Mobile tests (`tests/mobile.test.mjs`, 375x812 with touch emulation, real headless Chromium driven over the DevTools protocol by Node itself, no new dependency): no horizontal overflow, every tap target at least 44x44 px, pinch-zoom allowed, on the dashboard, the sign-in page and the sidebar drawer. Skipped without a current build or a Chromium; `E2E_REQUIRE=1` makes the skip a failure.
+- Mobile tests (`tests/mobile.test.mjs`, 375x812 with touch emulation, real headless Chromium driven over the DevTools protocol by Node itself, no new dependency): no horizontal overflow, pinch-zoom allowed, and tap targets of at least 44x44 px on the dashboard and sign-in page as loaded, in the sidebar drawer, in the theme, user, order-row and notifications menus and in the command palette; also checks the drawer badges and the unread dot stay in place, and that the dashboard does not scroll sideways at 320 px. Skipped without a current build or a Chromium; `E2E_REQUIRE=1` makes the skip a failure.
 
 - `sitemap.xml` and `robots.txt` (`app/sitemap.ts`, `app/robots.ts`; the repo had neither), built from `config/site.ts`, also emitted by the static export. Dead-link and sitemap tests (`tests/links.test.mjs`, plus a live check in the e2e suite): every internal link is an existing route (`#` stays the only placeholder), external links are parsable https URLs, README relative links and images exist, the sitemap lists exactly the public routes with unique absolute URLs. Offline, no new dependency, no text changed.
 - Tests for the 404 page and error handling (`tests/errors.test.mjs`, plus a nested-path 404 check in the e2e suite): dashboard error boundary and root `global-error` (message, digest or fallback, no raw error text leaked, "Try again" calls `reset`), client/server component guards, chrome-free 404 with one way back, and 404 status on nested unknown paths. Tests only, no text changed.
@@ -20,7 +20,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Below the `md` breakpoint (mobile only, desktop unchanged, no text changed): buttons, inputs, tab triggers, sidebar menu items and the sign-in links are at least 44 px tall (icon buttons 44x44); the header search is an icon button under `sm`; the page no longer scrolls sideways at 375 px (`min-w-0` on the sidebar inset).
+- Below the `md` breakpoint (mobile only, desktop unchanged, no text changed): buttons, inputs, tab triggers, sidebar menu items and the sign-in links are at least 44 px tall (icon buttons 44x44), as are dropdown menu items and the dialog close button; the header search is an icon button under `sm`; the page no longer scrolls sideways at 375 px (`min-w-0` on the sidebar inset).
 - Performance: the revenue chart (recharts) and the ⌘K command palette are now lazy-loaded chunks. Initial JS of the dashboard drops from ~409 kB to ~285 kB gzip, measured on a local production build.
 
 ### Fixed
