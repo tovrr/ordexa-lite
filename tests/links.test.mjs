@@ -106,7 +106,7 @@ test("sitemap: absolute URLs on the site host, unique, no query, each one an exi
   for (const url of urls) {
     const u = new URL(url);
     assert.equal(u.origin, new URL(siteConfig.url).origin);
-    assert.ok(routes.has(u.pathname), `${url} is not a route`);
+    assert.ok(routes.has(u.pathname.replace(/(.)\/$/, "$1")), `${url} is not a route`);
     assert.equal(u.search + u.hash, "");
   }
   assert.ok(urls.includes(new URL("/", siteConfig.url).href), "home missing from sitemap");
@@ -114,8 +114,26 @@ test("sitemap: absolute URLs on the site host, unique, no query, each one an exi
 
 test("sitemap: lists exactly the public routes", async () => {
   const { default: sitemap } = await import("@/app/sitemap.ts");
-  const listed = new Set(sitemap().map((e) => new URL(e.url).pathname));
+  const listed = new Set(sitemap().map((e) => new URL(e.url).pathname.replace(/(.)\/$/, "$1")));
   assert.deepEqual([...listed].sort(), [...routes].sort());
+});
+
+test("sitemap: static export (trailingSlash: true) lists the final /login/ URL, default build does not", async () => {
+  const { default: sitemap } = await import("@/app/sitemap.ts");
+  const { siteConfig } = await import("@/config/site.ts");
+  const prev = process.env.STATIC_EXPORT;
+  try {
+    process.env.STATIC_EXPORT = "1";
+    const urls = sitemap().map((e) => e.url);
+    assert.ok(urls.includes(new URL("/login/", siteConfig.url).href), urls.join());
+    assert.ok(urls.includes(new URL("/", siteConfig.url).href));
+    assert.ok(!urls.includes(new URL("/login", siteConfig.url).href));
+    delete process.env.STATIC_EXPORT;
+    assert.ok(sitemap().map((e) => e.url).includes(new URL("/login", siteConfig.url).href));
+  } finally {
+    if (prev === undefined) delete process.env.STATIC_EXPORT;
+    else process.env.STATIC_EXPORT = prev;
+  }
 });
 
 test("robots: allows crawling and points at the sitemap URL", async () => {

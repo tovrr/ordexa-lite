@@ -12,5 +12,11 @@ export const dynamic = "force-static";
 const sitemapPaths = ["/", "/login"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return sitemapPaths.map((p) => ({ url: new URL(p, siteConfig.url).href }));
+  // The static export (next.config.ts) sets `trailingSlash: true`: the pages
+  // are served at /login/, so list that final URL, not a redirecting one.
+  const trailingSlash = process.env.STATIC_EXPORT === "1";
+  return sitemapPaths.map((p) => {
+    const path = trailingSlash && !p.endsWith("/") ? `${p}/` : p;
+    return { url: new URL(path, siteConfig.url).href };
+  });
 }
