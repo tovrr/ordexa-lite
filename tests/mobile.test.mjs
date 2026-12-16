@@ -123,17 +123,23 @@ async function startBrowser() {
   browser = spawn(
     chromium,
     ["--headless=new", "--no-sandbox", "--disable-gpu", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank"],
-    { stdio: "ignore" },
+    { stdio: ["ignore", "ignore", "pipe"] },
   );
+  let log = ""; // tail of stderr, for the failure message
+  browser.stderr.on("data", (d) => (log = (log + d).slice(-2000)));
+  let exited = null;
+  browser.once("exit", (code, signal) => (exited = signal ?? code));
+  browser.once("error", (e) => (exited = e.message));
   let version;
-  for (let i = 0; i < 100 && !version; i++) {
+  // A cold start on a CI runner can take more than 20s: allow 60s.
+  for (let i = 0; i < 300 && !version && exited === null; i++) {
     try {
       version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
     } catch {
       await new Promise((r) => setTimeout(r, 200));
     }
   }
-  if (!version) throw new Error("Chromium did not expose the DevTools endpoint");
+  if (!version) throw new Error(`Chromium did not expose the DevTools endpoint (${chromium}, exit: ${exited ?? "still running"})\n${log}`);
   ws = new WebSocket(version.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     ws.onopen = resolve;
