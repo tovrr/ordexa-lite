@@ -18,6 +18,7 @@ const buildId = path.join(root, ".next", "BUILD_ID");
 const WIDTH = 375;
 const HEIGHT = 812;
 const MIN_TARGET = 44;
+const ZOOM_LOCK = /user-scalable=(no|0)|maximum-scale=1(\.0)?(,|$)/;
 
 const newestSource = (p) => {
   const st = statSync(p, { throwIfNoEntry: false });
@@ -56,6 +57,16 @@ test("mobile: a build and a browser exist (checked only when E2E_REQUIRE=1)", { 
   assert.equal(problem, null, skip || "ok");
 });
 
+// Needs no browser: keeps the pinch-zoom check itself honest.
+test("mobile: the zoom-lock pattern catches locked viewports only", () => {
+  for (const locked of ["user-scalable=no", "user-scalable=0", "maximum-scale=1", "maximum-scale=1.0", "maximum-scale=1.0, width=device-width"]) {
+    assert.match(locked, ZOOM_LOCK);
+  }
+  for (const free of ["width=device-width, initial-scale=1", "maximum-scale=1.5", "maximum-scale=10", "user-scalable=yes"]) {
+    assert.doesNotMatch(free, ZOOM_LOCK);
+  }
+});
+
 const freePort = () =>
   new Promise((resolve, reject) => {
     const s = createServer();
@@ -72,7 +83,14 @@ const pending = new Map();
 const send = (method, params = {}, sessionId) =>
   new Promise((resolve, reject) => {
     const id = nextId++;
-    pending.set(id, { resolve, reject });
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`DevTools ${method} timed out`));
+    }, 30_000);
+    pending.set(id, {
+      resolve: (v) => (clearTimeout(timer), resolve(v)),
+      reject: (e) => (clearTimeout(timer), reject(e)),
+    });
     ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
   });
 
@@ -84,6 +102,7 @@ async function startServer() {
     [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-H", "127.0.0.1", "-p", String(port)],
     { cwd: root, stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, NODE_ENV: "production" } },
   );
+  server.stderr.resume(); // drain, so a chatty server cannot stall on a full pipe
   let exited = null;
   server.once("exit", (code) => (exited = code));
   for (let i = 0; i < 100; i++) {
@@ -120,6 +139,10 @@ async function startBrowser() {
     ws.onopen = resolve;
     ws.onerror = () => reject(new Error("DevTools websocket failed"));
   });
+  ws.onclose = () => {
+    for (const p of pending.values()) p.reject(new Error("DevTools websocket closed"));
+    pending.clear();
+  };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     const p = msg.id && pending.get(msg.id);
@@ -225,7 +248,7 @@ for (const route of ["/", "/login"]) {
     await withPage(route, async (ev) => {
       const content = await ev(`document.querySelector('meta[name=viewport]')?.content ?? ''`);
       assert.match(content, /width=device-width/);
-      assert.doesNotMatch(content, /user-scalable=(no|0)|maximum-scale=1(\\.0)?(,|$)/);
+      assert.doesNotMatch(content, ZOOM_LOCK);
     });
   });
 }
