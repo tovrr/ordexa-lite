@@ -173,3 +173,20 @@ test("share metadata is served on both demo pages", { skip }, async () => {
     assert.match(html, /name="twitter:card"/, `twitter:card on ${p}`);
   }
 });
+
+test("sitemap.xml and robots.txt are served, and every sitemap URL path answers 200", { skip }, async () => {
+  const { siteConfig } = await import("@/config/site.ts");
+  const sm = await get("/sitemap.xml");
+  assert.equal(sm.res.status, 200);
+  assert.match(sm.res.headers.get("content-type") ?? "", /xml/);
+  const locs = [...sm.html.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.ok(locs.length > 0);
+  for (const loc of locs) {
+    assert.equal(new URL(loc).origin, new URL(siteConfig.url).origin);
+    const { res } = await get(new URL(loc).pathname);
+    assert.equal(res.status, 200, `${loc} does not answer 200`);
+  }
+  const rb = await get("/robots.txt");
+  assert.equal(rb.res.status, 200);
+  assert.ok(rb.html.includes(`Sitemap: ${new URL("/sitemap.xml", siteConfig.url).href}`));
+});
