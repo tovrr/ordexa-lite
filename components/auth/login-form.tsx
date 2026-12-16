@@ -99,7 +99,7 @@ export function LoginForm() {
               <Label htmlFor="password">Password</Label>
               <Link
                 href="#"
-                className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
+                className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
               >
                 Forgot password?
               </Link>
@@ -140,7 +140,7 @@ export function LoginForm() {
           Don&apos;t have an account?{" "}
           <Link
             href="#"
-            className="text-foreground underline-offset-4 hover:underline"
+            className="text-foreground underline-offset-4 hover:underline max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
           >
             Sign up
           </Link>

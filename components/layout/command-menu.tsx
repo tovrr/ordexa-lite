@@ -54,7 +54,7 @@ export function CommandMenu() {
     <>
       <Button
         variant="outline"
-        className="text-muted-foreground bg-muted/40 relative h-8 w-full max-w-64 justify-start rounded-md text-sm font-normal shadow-none sm:pe-12"
+        className="text-muted-foreground bg-muted/40 relative h-8 w-full max-w-64 justify-start max-sm:w-11 max-sm:justify-center max-sm:px-0 rounded-md text-sm font-normal shadow-none sm:pe-12"
         onClick={() => toggle(true)}
         onPointerEnter={preload}
         onFocus={preload}

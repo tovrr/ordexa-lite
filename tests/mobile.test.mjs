@@ -1,0 +1,374 @@
+// Mobile checks in a real browser (headless Chromium over the DevTools protocol)
+// against a production server on 127.0.0.1 — never a public host. Viewport
+// 375x812, touch emulation. No new dependency: Node's built-in WebSocket/fetch
+// drive the browser. Skipped (loudly) when there is no current build or no
+// Chromium; set E2E_REQUIRE=1 (CI should) to turn that skip into a failure.
+// Override the browser with CHROMIUM_PATH. No text is changed or checked here.
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir, homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const buildId = path.join(root, ".next", "BUILD_ID");
+const WIDTH = 375;
+const HEIGHT = 812;
+const MIN_TARGET = 44;
+const ZOOM_LOCK = /user-scalable=(no|0)|maximum-scale=1(\.0)?(,|$)/;
+
+const newestSource = (p) => {
+  const st = statSync(p, { throwIfNoEntry: false });
+  if (!st) return 0;
+  if (!st.isDirectory()) return st.mtimeMs;
+  return readdirSync(p).reduce((m, f) => Math.max(m, newestSource(path.join(p, f))), 0);
+};
+
+function findChromium() {
+  const candidates = [process.env.CHROMIUM_PATH];
+  const pw = path.join(process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(homedir(), ".cache", "ms-playwright"));
+  if (existsSync(pw)) {
+    for (const d of readdirSync(pw).filter((n) => /^chromium-\d+$/.test(n))) {
+      candidates.push(path.join(pw, d, "chrome-linux64", "chrome"), path.join(pw, d, "chrome-linux", "chrome"));
+    }
+  }
+  candidates.push("/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome");
+  return candidates.find((c) => c && existsSync(c)) ?? null;
+}
+
+const sources = ["app", "components", "lib", "hooks", "config", "public", "next.config.ts", "package.json", "package-lock.json", "tsconfig.json", "postcss.config.mjs"];
+const chromium = findChromium();
+const problem = !existsSync(buildId)
+  ? "no production build (.next/BUILD_ID)"
+  : sources.reduce((m, f) => Math.max(m, newestSource(path.join(root, f))), 0) > statSync(buildId).mtimeMs
+    ? "the production build is older than the sources (stale .next/BUILD_ID)"
+    : !chromium
+      ? "no Chromium found (set CHROMIUM_PATH)"
+      : typeof WebSocket === "undefined"
+        ? "no global WebSocket (Node 22+ needed)"
+        : null;
+const skip = problem === null ? false : `${problem}: run \`npm run build\` first / install Chromium`;
+if (problem) console.warn(`\n!!! mobile SKIPPED: ${skip} !!!\n`);
+
+test("mobile: a build and a browser exist (checked only when E2E_REQUIRE=1)", { skip: !process.env.E2E_REQUIRE }, () => {
+  assert.equal(problem, null, skip || "ok");
+});
+
+// Needs no browser: keeps the pinch-zoom check itself honest.
+test("mobile: the zoom-lock pattern catches locked viewports only", () => {
+  for (const locked of ["user-scalable=no", "user-scalable=0", "maximum-scale=1", "maximum-scale=1.0", "maximum-scale=1.0, width=device-width"]) {
+    assert.match(locked, ZOOM_LOCK);
+  }
+  for (const free of ["width=device-width, initial-scale=1", "maximum-scale=1.5", "maximum-scale=10", "user-scalable=yes"]) {
+    assert.doesNotMatch(free, ZOOM_LOCK);
+  }
+});
+
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const s = createServer();
+    s.once("error", reject);
+    s.listen(0, "127.0.0.1", () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
+
+let server, browser, profile, base, ws;
+let nextId = 1;
+const pending = new Map();
+const send = (method, params = {}, sessionId) =>
+  new Promise((resolve, reject) => {
+    const id = nextId++;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`DevTools ${method} timed out`));
+    }, 30_000);
+    pending.set(id, {
+      resolve: (v) => (clearTimeout(timer), resolve(v)),
+      reject: (e) => (clearTimeout(timer), reject(e)),
+    });
+    ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+  });
+
+async function startServer() {
+  const port = await freePort();
+  base = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    [path.join(root, "node_modules", "next", "dist", "bin", "next"), "start", "-H", "127.0.0.1", "-p", String(port)],
+    { cwd: root, stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, NODE_ENV: "production" } },
+  );
+  server.stderr.resume(); // drain, so a chatty server cannot stall on a full pipe
+  let exited = null;
+  server.once("exit", (code) => (exited = code));
+  for (let i = 0; i < 100; i++) {
+    if (exited !== null) throw new Error(`next start exited early (code ${exited})`);
+    try {
+      await fetch(base + "/login");
+      return;
+    } catch {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+  throw new Error("next start did not become ready");
+}
+
+async function startBrowser() {
+  const port = await freePort();
+  profile = mkdtempSync(path.join(tmpdir(), "ordexa-mobile-"));
+  browser = spawn(
+    chromium,
+    ["--headless=new", "--no-sandbox", "--disable-gpu", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "about:blank"],
+    { stdio: ["ignore", "ignore", "pipe"] },
+  );
+  let log = ""; // tail of stderr, for the failure message
+  browser.stderr.on("data", (d) => (log = (log + d).slice(-2000)));
+  let exited = null;
+  browser.once("exit", (code, signal) => (exited = signal ?? code));
+  browser.once("error", (e) => (exited = e.message));
+  let version;
+  // A cold start on a CI runner can take more than 20s: allow 60s.
+  for (let i = 0; i < 300 && !version && exited === null; i++) {
+    try {
+      version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+    } catch {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+  if (!version) throw new Error(`Chromium did not expose the DevTools endpoint (${chromium}, exit: ${exited ?? "still running"})\n${log}`);
+  ws = new WebSocket(version.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = () => reject(new Error("DevTools websocket failed"));
+  });
+  ws.onclose = () => {
+    for (const p of pending.values()) p.reject(new Error("DevTools websocket closed"));
+    pending.clear();
+  };
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    const p = msg.id && pending.get(msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    if (msg.error) p.reject(new Error(msg.error.message));
+    else p.resolve(msg.result);
+  };
+}
+
+before(async () => {
+  if (skip) return;
+  await startServer();
+  await startBrowser();
+});
+
+after(() => {
+  try { ws?.close(); } catch {}
+  browser?.kill();
+  server?.kill();
+  if (profile) setTimeout(() => rmSync(profile, { recursive: true, force: true }), 500).unref();
+});
+
+// Opens `route` in a fresh 375x812 touch-emulated tab, runs `fn` with an
+// `evaluate(expression)` helper, then closes the tab.
+async function withPage(route, fn, width = WIDTH) {
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+  const cmd = (m, p) => send(m, p, sessionId);
+  try {
+    await cmd("Page.enable");
+    await cmd("Emulation.setDeviceMetricsOverride", { width, height: HEIGHT, deviceScaleFactor: 2, mobile: true });
+    await cmd("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await cmd("Page.navigate", { url: base + route });
+    for (let i = 0; i < 100; i++) {
+      const r = await cmd("Runtime.evaluate", { expression: "document.readyState === 'complete' && !!document.querySelector('h1, [data-slot=card-title]')", returnByValue: true });
+      if (r.result.value) break;
+      await new Promise((r2) => setTimeout(r2, 100));
+    }
+    await new Promise((r) => setTimeout(r, 500)); // hydration + chart
+    const evaluate = async (expression) => {
+      const r = await cmd("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + " " + (r.exceptionDetails.exception?.description ?? ""));
+      return r.result.value;
+    };
+    return await fn(evaluate);
+  } finally {
+    await send("Target.closeTarget", { targetId }).catch(() => {});
+  }
+}
+
+// Runs in the page. Lists the visible interactive elements under `scope`
+// with their box, and the elements sticking out of the viewport.
+const MEASURE = (scope) => `(() => {
+  const scope = document.querySelector(${JSON.stringify(scope)}) || document.body;
+  const sel = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], [role=combobox], [role=tab], [role=link], summary';
+  const label = (e) => (e.getAttribute('aria-label') || e.textContent || e.getAttribute('name') || e.id || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+  const visible = (e) => {
+    const r = e.getBoundingClientRect();
+    const s = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
+  };
+  const targets = [...scope.querySelectorAll(sel)].filter(visible).map((e) => {
+    const r = e.getBoundingClientRect();
+    return { tag: e.tagName.toLowerCase(), label: label(e), w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 };
+  });
+  const de = document.documentElement;
+  const out = [...document.body.querySelectorAll('*')].filter((e) => {
+    const r = e.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || (r.right <= ${WIDTH} + 0.5 && r.left >= -0.5)) return false;
+    // Fine when a clipping/scrolling ancestor contains it (tables, carousels).
+    for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+      const o = getComputedStyle(p);
+      if (/(auto|scroll|hidden|clip)/.test(o.overflowX) && p.getBoundingClientRect().right <= ${WIDTH} + 0.5) return false;
+    }
+    if (e.closest('.sr-only')) return false; // visually hidden text
+    return getComputedStyle(e).position !== 'fixed';
+  }).map((e) => e.tagName.toLowerCase() + '[' + (e.getAttribute('data-slot') || '') + '].' + String(e.className).split(' ')[0] + ' left=' + Math.round(e.getBoundingClientRect().left) + ' right=' + Math.round(e.getBoundingClientRect().right));
+  return { scrollWidth: de.scrollWidth, bodyScrollWidth: document.body.scrollWidth, clientWidth: de.clientWidth, targets, out };
+})()`;
+
+const tooSmall = (targets) =>
+  targets.filter((t) => t.w < MIN_TARGET - 0.5 || t.h < MIN_TARGET - 0.5).map((t) => `${t.tag} "${t.label}" ${t.w}x${t.h}`);
+
+for (const route of ["/", "/login"]) {
+  test(`mobile ${WIDTH}px ${route}: no horizontal overflow`, { skip }, async () => {
+    await withPage(route, async (ev) => {
+      const m = await ev(MEASURE("body"));
+      assert.ok(m.scrollWidth <= WIDTH && m.bodyScrollWidth <= WIDTH, `page is ${m.scrollWidth}px wide (viewport ${m.clientWidth}px)`);
+      assert.deepEqual(m.out, [], "elements stick out of the viewport");
+    });
+  });
+
+  test(`mobile ${WIDTH}px ${route}: every tap target is at least ${MIN_TARGET}x${MIN_TARGET}px`, { skip }, async () => {
+    await withPage(route, async (ev) => {
+      const m = await ev(MEASURE("body"));
+      assert.ok(m.targets.length > 0, "no interactive element found");
+      assert.deepEqual(tooSmall(m.targets), []);
+    });
+  });
+
+  test(`mobile ${WIDTH}px ${route}: viewport meta allows pinch-zoom`, { skip }, async () => {
+    await withPage(route, async (ev) => {
+      const content = await ev(`document.querySelector('meta[name=viewport]')?.content ?? ''`);
+      assert.match(content, /width=device-width/);
+      assert.doesNotMatch(content, ZOOM_LOCK);
+    });
+  });
+}
+
+test(`mobile ${WIDTH}px /: the sidebar drawer opens, fits and has ${MIN_TARGET}px tap targets`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await ev(`document.querySelector('[data-sidebar=trigger]').click()`);
+    let m;
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      m = await ev(MEASURE("[data-mobile=true]"));
+      if (m.targets.length > 3) break;
+    }
+    if (m.targets.length > 3) {
+      await new Promise((r) => setTimeout(r, 800)); // let the slide-in animation finish
+      m = await ev(MEASURE("[data-mobile=true]"));
+    }
+    assert.ok(m.targets.length > 3, "the drawer did not open");
+    assert.deepEqual(tooSmall(m.targets), []);
+    assert.deepEqual(m.out, []);
+  });
+});
+
+// Menus, the palette and the drawer only exist once opened.
+const settle = () => new Promise((r) => setTimeout(r, 800)); // open animation
+
+async function waitFor(ev, expression, what) {
+  for (let i = 0; i < 50; i++) {
+    if (await ev(expression)) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.fail(`${what} did not appear`);
+}
+
+// Button whose text (screen-reader text included) contains `text`.
+const button = (text) =>
+  `[...document.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(text)}))`;
+
+async function assertOpenedTargets(ev, scope, minTargets) {
+  await waitFor(ev, `!!document.querySelector('${scope}')`, scope);
+  await settle();
+  const m = await ev(MEASURE(scope));
+  assert.ok(m.targets.length >= minTargets, `only ${m.targets.length} targets in ${scope}`);
+  assert.deepEqual(tooSmall(m.targets), []);
+}
+
+// Radix menus open on pointerdown, not on click().
+const pressMenu = (ev, trigger) =>
+  ev(`${trigger}.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))`);
+
+for (const [name, trigger, minTargets] of [
+  ["theme", button("Toggle theme"), 3],
+  ["user", button("Open user menu"), 3],
+  ["order row", button("Open actions for"), 3],
+  ["notifications", button("Notifications ("), 1],
+]) {
+  test(`mobile ${WIDTH}px /: the ${name} menu has ${MIN_TARGET}px tap targets`, { skip }, async () => {
+    await withPage("/", async (ev) => {
+      await pressMenu(ev, trigger);
+      await assertOpenedTargets(ev, "[data-slot=dropdown-menu-content]", minTargets);
+    });
+  });
+}
+
+test(`mobile ${WIDTH}px /: the command palette has ${MIN_TARGET}px tap targets`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await ev(`${button("Search...")}.click()`);
+    await waitFor(ev, `!!document.querySelector('[cmdk-item]')`, "the command palette");
+    await assertOpenedTargets(ev, "[data-slot=dialog-content]", 4);
+  });
+});
+
+async function openDrawer(ev) {
+  await ev(`document.querySelector('[data-sidebar=trigger]').click()`);
+  await waitFor(ev, `!!document.querySelector('[data-mobile=true] [data-sidebar=menu-button]')`, "the drawer");
+  await settle();
+}
+
+test(`mobile ${WIDTH}px /: the drawer user menu have ${MIN_TARGET}px tap targets`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await openDrawer(ev);
+    await pressMenu(ev, `document.querySelector('[data-mobile=true] [data-sidebar=footer] button')`);
+    await assertOpenedTargets(ev, "[data-slot=dropdown-menu-content]", 3);
+  });
+});
+
+test(`mobile ${WIDTH}px /: drawer badges are centred on their button`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await openDrawer(ev);
+    const offsets = await ev(`[...document.querySelectorAll('[data-mobile=true] [data-sidebar=menu-badge]')].map((b) => {
+      const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+      return mid(b) - mid(b.parentElement.querySelector('[data-sidebar=menu-button]'));
+    })`);
+    assert.ok(offsets.length > 0, "no badge found");
+    assert.deepEqual(offsets.filter((o) => Math.abs(o) > 1), []);
+  });
+});
+
+test(`mobile ${WIDTH}px /: the unread dot sits on the bell`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    const d = await ev(`(() => {
+      const b = ${button("Notifications (")};
+      const icon = b.querySelector('svg').getBoundingClientRect();
+      const dot = b.querySelector('span[aria-hidden]').getBoundingClientRect();
+      // Dot centre, as a fraction of the icon's box.
+      return { x: (dot.left + dot.width / 2 - icon.left) / icon.width, y: (dot.top + dot.height / 2 - icon.top) / icon.height };
+    })()`);
+    assert.ok(d.x > 0.5 && d.x <= 1 && d.y >= 0 && d.y < 0.5, `dot centre at ${JSON.stringify(d)} of the bell icon`);
+  });
+});
+
+test("mobile 320px /: no horizontal overflow", { skip }, async () => {
+  await withPage("/", async (ev) => {
+    const width = await ev(`Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)`);
+    assert.ok(width <= 320, `page is ${width}px wide`);
+  }, 320);
+});

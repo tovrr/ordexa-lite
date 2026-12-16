@@ -33,7 +33,7 @@ export function Notifications() {
           <Bell className="size-4" />
           {unreadCount > 0 ? (
             <span
-              className="bg-primary absolute top-1.5 end-1.5 size-2 rounded-full"
+              className="bg-primary absolute top-1.5 end-1.5 size-2 rounded-full max-md:top-3 max-md:end-3"
               aria-hidden
             />
           ) : null}
