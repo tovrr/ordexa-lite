@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The page header's button skeleton is 44 px tall on mobile, like the button it stands for (it was 36 px). The mobile tests now fail if they measure a drawer that is not open, instead of measuring the whole page.
+
 ### Added
 
 - Mobile tests (`tests/mobile.test.mjs`, 375x812 with touch emulation, real headless Chromium driven over the DevTools protocol by Node itself, no new dependency): no horizontal overflow, pinch-zoom allowed, and tap targets of at least 44x44 px on the dashboard and sign-in page as loaded, in the sidebar drawer, in the theme, user, order-row and notifications menus and in the command palette; also checks the drawer badges and the unread dot stay in place, and that the dashboard does not scroll sideways at 320 px. Skipped without a current build or a Chromium; `E2E_REQUIRE=1` makes the skip a failure.
