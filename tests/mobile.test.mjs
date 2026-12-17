@@ -203,7 +203,8 @@ async function withPage(route, fn, width = WIDTH) {
 // Runs in the page. Lists the visible interactive elements under `scope`
 // with their box, and the elements sticking out of the viewport.
 const MEASURE = (scope) => `(() => {
-  const scope = document.querySelector(${JSON.stringify(scope)}) || document.body;
+  const scope = document.querySelector(${JSON.stringify(scope)});
+  if (!scope) throw new Error('MEASURE: scope not found: ' + ${JSON.stringify(scope)});
   const sel = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], [role=combobox], [role=tab], [role=link], summary';
   const label = (e) => (e.getAttribute('aria-label') || e.textContent || e.getAttribute('name') || e.id || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
   const visible = (e) => {
@@ -258,25 +259,6 @@ for (const route of ["/", "/login"]) {
     });
   });
 }
-
-test(`mobile ${WIDTH}px /: the sidebar drawer opens, fits and has ${MIN_TARGET}px tap targets`, { skip }, async () => {
-  await withPage("/", async (ev) => {
-    await ev(`document.querySelector('[data-sidebar=trigger]').click()`);
-    let m;
-    for (let i = 0; i < 30; i++) {
-      await new Promise((r) => setTimeout(r, 100));
-      m = await ev(MEASURE("[data-mobile=true]"));
-      if (m.targets.length > 3) break;
-    }
-    if (m.targets.length > 3) {
-      await new Promise((r) => setTimeout(r, 800)); // let the slide-in animation finish
-      m = await ev(MEASURE("[data-mobile=true]"));
-    }
-    assert.ok(m.targets.length > 3, "the drawer did not open");
-    assert.deepEqual(tooSmall(m.targets), []);
-    assert.deepEqual(m.out, []);
-  });
-});
 
 // Menus, the palette and the drawer only exist once opened.
 const settle = () => new Promise((r) => setTimeout(r, 800)); // open animation
@@ -333,7 +315,43 @@ async function openDrawer(ev) {
   await settle();
 }
 
-test(`mobile ${WIDTH}px /: the drawer user menu have ${MIN_TARGET}px tap targets`, { skip }, async () => {
+test(`mobile ${WIDTH}px /: the sidebar drawer opens, fits and has ${MIN_TARGET}px tap targets`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await openDrawer(ev);
+    const m = await ev(MEASURE("[data-mobile=true]"));
+    assert.ok(m.targets.length > 3, `only ${m.targets.length} targets in the drawer`);
+    assert.deepEqual(tooSmall(m.targets), []);
+    assert.deepEqual(m.out, []);
+  });
+});
+
+// A closed drawer must be an error, not a measurement of the whole page.
+test(`mobile ${WIDTH}px /: measuring the closed drawer fails`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await assert.rejects(ev(MEASURE("[data-mobile=true]")), /MEASURE: scope not found/);
+  });
+});
+
+// The demo data resolves at once, so the loading state never shows: put the
+// server-rendered skeleton into the live page, with its real CSS, and measure it.
+test(`mobile ${WIDTH}px /: the header button skeleton is as tall as the button, ${MIN_TARGET}px`, { skip }, async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { PageHeaderSkeleton } = await import("@/components/shared/skeletons");
+  const html = renderToStaticMarkup(createElement(PageHeaderSkeleton));
+  await withPage("/", async (ev) => {
+    const heights = await ev(`(() => {
+      const button = ${button("Download report")}.getBoundingClientRect().height;
+      const host = document.querySelector('main').appendChild(document.createElement('div'));
+      host.innerHTML = ${JSON.stringify(html)};
+      // The action placeholder is the header's last block.
+      return { button, skeleton: host.firstElementChild.lastElementChild.getBoundingClientRect().height };
+    })()`);
+    assert.deepEqual(heights, { button: MIN_TARGET, skeleton: MIN_TARGET });
+  });
+});
+
+test(`mobile ${WIDTH}px /: the drawer user menu has ${MIN_TARGET}px tap targets`, { skip }, async () => {
   await withPage("/", async (ev) => {
     await openDrawer(ev);
     await pressMenu(ev, `document.querySelector('[data-mobile=true] [data-sidebar=footer] button')`);
