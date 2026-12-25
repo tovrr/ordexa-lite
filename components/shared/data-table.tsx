@@ -29,7 +29,7 @@ export interface DataTableProps<TData extends RowData, TValue> {
 }
 
 /**
- * Reusable, strictly-typed data table built on TanStack Table v8, with
+ * Reusable, strictly-typed data table built on TanStack Table v9, with
  * sorting wired up out of the box.
  *
  * To reuse for another entity, define a `ColumnDef<YourType>[]` and render:

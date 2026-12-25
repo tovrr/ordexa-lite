@@ -260,8 +260,33 @@ for (const route of ["/", "/login"]) {
   });
 }
 
-// Menus, the palette and the drawer only exist once opened.
-const settle = () => new Promise((r) => setTimeout(r, 800)); // open animation
+// Menus, the palette and the drawer only exist once opened, and animate in.
+// Measuring mid-animation gives wrong boxes, and on a busy machine the animation
+// can start late, so wait for the end state itself, not for a fixed delay:
+// on screen, no animation or transition left, and the same box twice in a row.
+const SETTLE_TIMEOUT = 10_000;
+
+async function settle(ev, scope) {
+  const probe = `(() => {
+    const e = document.querySelector(${JSON.stringify(scope)});
+    if (!e) return null;
+    const { left, top, right, bottom, width, height } = e.getBoundingClientRect();
+    return {
+      box: [left, top, width, height].join(),
+      onScreen: right > 0 && bottom > 0,
+      animating: e.getAnimations().some((a) => a.playState !== 'finished'),
+    };
+  })()`;
+  const deadline = Date.now() + SETTLE_TIMEOUT;
+  let previous, state;
+  do {
+    previous = state;
+    state = await ev(probe);
+    if (state?.onScreen && !state.animating && state.box === previous?.box) return;
+    await new Promise((r) => setTimeout(r, 100));
+  } while (Date.now() < deadline);
+  assert.fail(`${scope} did not settle within ${SETTLE_TIMEOUT}ms, last state (box is left,top,width,height): ${JSON.stringify(state)}`);
+}
 
 async function waitFor(ev, expression, what) {
   for (let i = 0; i < 50; i++) {
@@ -277,7 +302,7 @@ const button = (text) =>
 
 async function assertOpenedTargets(ev, scope, minTargets) {
   await waitFor(ev, `!!document.querySelector('${scope}')`, scope);
-  await settle();
+  await settle(ev, scope);
   const m = await ev(MEASURE(scope));
   assert.ok(m.targets.length >= minTargets, `only ${m.targets.length} targets in ${scope}`);
   assert.deepEqual(tooSmall(m.targets), []);
@@ -310,9 +335,17 @@ test(`mobile ${WIDTH}px /: the command palette has ${MIN_TARGET}px tap targets`,
 });
 
 async function openDrawer(ev) {
+  // The server renders the desktop sidebar; on a phone it goes away once the app
+  // knows the width. A tap before that toggles the hidden desktop sidebar and no
+  // drawer opens, so wait for the mobile layout first.
+  await waitFor(
+    ev,
+    `!!document.querySelector('[data-sidebar=trigger]') && !document.querySelector('[data-slot=sidebar][data-state]:not([data-mobile])')`,
+    "the mobile layout",
+  );
   await ev(`document.querySelector('[data-sidebar=trigger]').click()`);
   await waitFor(ev, `!!document.querySelector('[data-mobile=true] [data-sidebar=menu-button]')`, "the drawer");
-  await settle();
+  await settle(ev, "[data-mobile=true]");
 }
 
 test(`mobile ${WIDTH}px /: the sidebar drawer opens, fits and has ${MIN_TARGET}px tap targets`, { skip }, async () => {
