@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Lockfile refreshed within the declared ranges (`package.json` unchanged) to clear every `npm audit` finding, including `es-toolkit` (pulled in by recharts) and development tooling. Dependabot now ignores major version updates; security updates still come through.
+
 ### Fixed
 
 - The page header's button skeleton is 44 px tall on mobile, like the button it stands for (it was 36 px). The mobile tests now fail if they measure a drawer that is not open, instead of measuring the whole page.

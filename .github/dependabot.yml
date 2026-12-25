@@ -3,7 +3,7 @@
 #
 # Pattern copied from belmobile (/root/projects/belmobile/.github/dependabot.yml),
 # the fleet's reference implementation for this: weekly cadence, minor+patch
-# batched into one PR to cut review noise, majors raised separately.
+# batched into one PR to cut review noise, majors ignored (migrated by hand).
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -25,3 +25,8 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Majors are migrations, not routine bumps: they are planned by hand
+      # (same rule as tovrr/admin-next). Security updates still bypass this.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
