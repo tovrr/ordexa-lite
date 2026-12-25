@@ -27,12 +27,12 @@ a decade of jQuery in a trench coat. Ordexa Lite is the **actual core of a
 commercial template** — same architecture, same code quality, no strings:
 
 - ⚡ **Current stack, no legacy** — Next.js 16 App Router, React 19, Tailwind
-  CSS v4 (CSS-token theming), shadcn/ui, TanStack Table v8.
+  CSS v4 (CSS-token theming), shadcn/ui, TanStack Table v9.
 - 🧭 **Config-driven navigation** — the sidebar *and* the ⌘K command menu
   render from one typed config file. Add a page, add one entry, done.
 - 📊 **Charts you can trust** — the palette is colorblind-validated (CVD ΔE
   checks on adjacent pairs), tuned separately for light and dark.
-- 🧱 **A DataTable worth reusing** — strictly typed generics on TanStack v8,
+- 🧱 **A DataTable worth reusing** — strictly typed generics on TanStack v9,
   sorting wired up, drop in your own columns.
 - 🌗 **Dark mode done right** — class-based, flash-free, every token designed
   for both themes.

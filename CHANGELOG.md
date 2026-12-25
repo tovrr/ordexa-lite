@@ -13,6 +13,7 @@ follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The page header's button skeleton is 44 px tall on mobile, like the button it stands for (it was 36 px). The mobile tests now fail if they measure a drawer that is not open, instead of measuring the whole page.
+- The mobile tests no longer fail at random on a busy machine: they wait for the drawer, menus and command palette to stop moving (10 s at most, then a clear failure) instead of a fixed 800 ms, and for the mobile layout before tapping the sidebar button. README and code comment now name TanStack Table v9.
 
 ### Added
 
