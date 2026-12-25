@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { Download } from "lucide-react";
 
 import { dashboardStats, orders } from "@/lib/mock-data";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table";
 import { RevenueChart } from "@/components/dashboard/revenue-chart";
 import { recentOrdersColumns } from "@/components/dashboard/orders-columns";
+import { ChartRangeProvider } from "@/components/dashboard/chart-range";
+import { DownloadReportButton } from "@/components/dashboard/download-report-button";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
  * E-commerce overview — the template's hero page.
  *
  * Composition, top to bottom:
- * 1. `PageHeader` with a right-aligned action.
+ * 1. `PageHeader` with "Download report" (a CSV of the data below).
  * 2. Four `StatCard` KPIs (data: `dashboardStats`).
  * 3. `RevenueChart` with a range switcher (data: `revenueByRange`).
  * 4. "Recent Orders" via the generic `DataTable` (data: `orders`,
@@ -29,15 +29,20 @@ export const metadata: Metadata = {
  */
 export default function DashboardPage() {
   return (
-    <>
+    <ChartRangeProvider>
       <PageHeader
         title="Dashboard"
         description="Overview of your store's performance."
         actions={
-          <Button>
-            <Download />
-            Download report
-          </Button>
+          <DownloadReportButton
+            stats={dashboardStats.map(({ title, value, change, caption }) => ({
+              title,
+              value,
+              change,
+              caption,
+            }))}
+            orders={orders}
+          />
         }
       />
 
@@ -57,6 +62,6 @@ export default function DashboardPage() {
           <DataTable columns={recentOrdersColumns} data={orders} />
         </CardContent>
       </Card>
-    </>
+    </ChartRangeProvider>
   );
 }

@@ -35,7 +35,7 @@ const statusStyles: Record<OrderStatus, string> = {
 };
 
 /** Human-readable labels per status. */
-const statusLabels: Record<OrderStatus, string> = {
+export const statusLabels: Record<OrderStatus, string> = {
   completed: "Completed",
   processing: "Processing",
   pending: "Pending",
