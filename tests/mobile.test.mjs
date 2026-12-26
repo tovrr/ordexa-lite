@@ -3,11 +3,12 @@
 // 375x812, touch emulation. No new dependency: Node's built-in WebSocket/fetch
 // drive the browser. Skipped (loudly) when there is no current build or no
 // Chromium; set E2E_REQUIRE=1 (CI should) to turn that skip into a failure.
-// Override the browser with CHROMIUM_PATH. No text is changed or checked here.
+// Override the browser with CHROMIUM_PATH. Also checks that "Download report"
+// saves its CSV.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -423,3 +424,40 @@ test("mobile 320px /: no horizontal overflow", { skip }, async () => {
     assert.ok(width <= 320, `page is ${width}px wide`);
   }, 320);
 });
+
+async function waitForFile(file) {
+  for (let i = 0; i < 50 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(existsSync(file), `nothing was downloaded: ${path.basename(file)}`);
+}
+
+// Clicks the button as a visitor would and reads the file the browser saved.
+for (const [range, tab, days] of [["30d", null, 30], ["7d", "7 days", 7]]) {
+  test(`mobile ${WIDTH}px /: "Download report" saves the CSV of the ${range} range`, { skip }, async () => {
+    const downloadPath = mkdtempSync(path.join(tmpdir(), "ordexa-download-"));
+    try {
+      await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath });
+      await withPage("/", async (ev) => {
+        if (tab) {
+          // A click before hydration does nothing, so press until the tab is on.
+          await waitFor(
+            ev,
+            `(${button(tab)}.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })), ${button(tab)}.getAttribute('aria-selected') === 'true')`,
+            `the ${tab} tab`,
+          );
+        }
+        await ev(`${button("Download report")}.click()`);
+        const file = path.join(downloadPath, `ordexa-report-${range}.csv`);
+        await waitForFile(file);
+        const bytes = readFileSync(file);
+        assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], "UTF-8 BOM");
+        const lines = bytes.toString("utf8").slice(1).split("\r\n");
+        assert.equal(lines[0], "Metric,Value,Change,Period");
+        assert.ok(lines.includes('Total Revenue,"$45,231.89",+20.1%,vs. last month'), "KPI row");
+        assert.equal(lines.filter((l) => /^\d{4}-\d\d-\d\d,\d+$/.test(l)).length, days, "revenue points");
+        assert.equal(lines.filter((l) => l.startsWith("ORD-")).length, 12, "orders");
+      });
+    } finally {
+      rmSync(downloadPath, { recursive: true, force: true });
+    }
+  });
+}

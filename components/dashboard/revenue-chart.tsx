@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useChartRange } from "@/components/dashboard/chart-range";
 
 /**
  * The plot (and with it all of recharts) lives in its own chunk so the
@@ -48,7 +49,7 @@ const ranges: { value: ChartRange; label: string }[] = [
  * `RevenuePoint[]`.
  */
 export function RevenueChart() {
-  const [range, setRange] = React.useState<ChartRange>("30d");
+  const [range, setRange] = useChartRange();
   const data: RevenuePoint[] = revenueByRange[range];
 
   const total = React.useMemo(
