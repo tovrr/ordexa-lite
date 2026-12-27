@@ -20,7 +20,6 @@ import {
   BarChart3,
   Gauge,
   LayoutDashboard,
-  LifeBuoy,
   Package,
   Settings,
   ShoppingCart,
@@ -34,7 +33,7 @@ import { siteConfig } from "@/config/site";
 export interface NavItem {
   /** Visible label. */
   title: string;
-  /** Route the item links to. Use `#` for not-yet-built pages. */
+  /** Route the item links to. Add the page before its entry: no dead links. */
   href: string;
   /** Icon shown before the label (any `lucide-react` icon). */
   icon: LucideIcon;
@@ -111,16 +110,6 @@ export const menuConfig: MenuConfig = {
         pro("Products", Package),
         pro("Customers", Users),
         pro("Settings", Settings),
-      ],
-    },
-    {
-      title: "General",
-      items: [
-        {
-          title: "Support",
-          href: "#",
-          icon: LifeBuoy,
-        },
       ],
     },
   ],

@@ -42,20 +42,20 @@ test("routes: the demo has the dashboard and the login page", () => {
   assert.ok(routes.has("/login"), [...routes].join());
 });
 
-test("menu: every internal link is an existing route, `#` is the only placeholder", async () => {
+test("menu: every internal link is an existing route, no `#` placeholder", async () => {
   for (const i of await menuLinks()) {
     if (/^https?:\/\//.test(i.href)) continue;
-    assert.ok(i.href === "#" || routes.has(i.href), `${i.title}: ${i.href} is not a route`);
+    assert.ok(routes.has(i.href), `${i.title}: ${i.href} is not a route`);
   }
 });
 
-test("source: every literal internal href in app/ and components/ is an existing route or `#`", () => {
+test("source: every literal internal href in app/ and components/ is an existing route", () => {
   const files = [...walk("app"), ...walk("components")].filter((f) => /\.tsx$/.test(f));
   const bad = [];
   for (const f of files) {
     for (const m of read(f).matchAll(/href=["']([^"']+)["']/g)) {
       const h = m[1];
-      if (h === "#" || /^https?:\/\//.test(h)) continue;
+      if (/^https?:\/\//.test(h)) continue;
       if (!routes.has(h.split(/[?#]/)[0])) bad.push(`${f}: ${h}`);
     }
   }
