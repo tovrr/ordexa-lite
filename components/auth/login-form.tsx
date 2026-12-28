@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Command, Loader2 } from "lucide-react";
@@ -95,15 +94,7 @@ export function LoginForm() {
             ) : null}
           </div>
           <div className="grid gap-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">Password</Label>
-              <Link
-                href="#"
-                className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
-              >
-                Forgot password?
-              </Link>
-            </div>
+            <Label htmlFor="password">Password</Label>
             <Input
               id="password"
               type="password"
@@ -136,15 +127,6 @@ export function LoginForm() {
             "Sign in"
           )}
         </Button>
-        <p className="text-muted-foreground text-center text-xs">
-          Don&apos;t have an account?{" "}
-          <Link
-            href="#"
-            className="text-foreground underline-offset-4 hover:underline max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center"
-          >
-            Sign up
-          </Link>
-        </p>
       </CardFooter>
     </Card>
   );

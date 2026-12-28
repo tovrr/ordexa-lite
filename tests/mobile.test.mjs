@@ -315,7 +315,7 @@ const pressMenu = (ev, trigger) =>
 
 for (const [name, trigger, minTargets] of [
   ["theme", button("Toggle theme"), 3],
-  ["user", button("Open user menu"), 3],
+  ["user", button("Open user menu"), 1],
   ["order row", button("Open actions for"), 3],
   ["notifications", button("Notifications ("), 1],
 ]) {
@@ -331,7 +331,47 @@ test(`mobile ${WIDTH}px /: the command palette has ${MIN_TARGET}px tap targets`,
   await withPage("/", async (ev) => {
     await ev(`${button("Search...")}.click()`);
     await waitFor(ev, `!!document.querySelector('[cmdk-item]')`, "the command palette");
-    await assertOpenedTargets(ev, "[data-slot=dialog-content]", 4);
+    await assertOpenedTargets(ev, "[data-slot=dialog-content]", 3);
+  });
+});
+
+// Entries without a page are not offered: these lists are all a visitor gets.
+const texts = (selector) => `[...document.querySelectorAll('${selector}')].map((e) => e.textContent.trim())`;
+
+test(`mobile ${WIDTH}px /: the command palette lists only entries with a page`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await ev(`${button("Search...")}.click()`);
+    await waitFor(ev, `!!document.querySelector('[cmdk-item]')`, "the command palette");
+    assert.deepEqual(await ev(texts("[cmdk-item]")), ["Dashboard"]);
+  });
+});
+
+test(`mobile ${WIDTH}px /: the header user menu offers only "Log out"`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await pressMenu(ev, button("Open user menu"));
+    await waitFor(ev, `!!document.querySelector('[role=menuitem]')`, "the user menu");
+    assert.deepEqual(await ev(texts("[role=menuitem]")), ["Log out"]);
+    assert.equal(await ev(`document.querySelector('[role=menuitem]').getAttribute('href')`), "/login");
+  });
+});
+
+// Expected failure, older than this change: every "Pro" entry is external, so the
+// palette leaves them out but still draws their "Pro" heading over nothing.
+test(`mobile ${WIDTH}px /: the command palette has no empty group`, { skip, todo: "empty \"Pro\" heading in the palette" }, async () => {
+  await withPage("/", async (ev) => {
+    await ev(`${button("Search...")}.click()`);
+    await waitFor(ev, `!!document.querySelector('[cmdk-item]')`, "the command palette");
+    assert.equal(await ev(`[...document.querySelectorAll('[cmdk-group]:not([hidden])')].filter((g) => !g.querySelector('[cmdk-item]')).length`), 0);
+  });
+});
+
+// Expected failure, out of this change's scope: "View details" and "Refund
+// order" are row actions that do nothing when chosen.
+test(`mobile ${WIDTH}px /: every order row action does something`, { skip, todo: "View details and Refund order have no action" }, async () => {
+  await withPage("/", async (ev) => {
+    await pressMenu(ev, button("Open actions for"));
+    await waitFor(ev, `!!document.querySelector('[role=menuitem]')`, "the row menu");
+    assert.deepEqual(await ev(texts("[role=menuitem]")), ["Copy order ID"]);
   });
 });
 
@@ -389,7 +429,8 @@ test(`mobile ${WIDTH}px /: the drawer user menu has ${MIN_TARGET}px tap targets`
   await withPage("/", async (ev) => {
     await openDrawer(ev);
     await pressMenu(ev, `document.querySelector('[data-mobile=true] [data-sidebar=footer] button')`);
-    await assertOpenedTargets(ev, "[data-slot=dropdown-menu-content]", 3);
+    await assertOpenedTargets(ev, "[data-slot=dropdown-menu-content]", 1);
+    assert.deepEqual(await ev(texts("[role=menuitem]")), ["Log out"]);
   });
 });
 
