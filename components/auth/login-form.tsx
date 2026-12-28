@@ -29,6 +29,12 @@ export const loginSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters."),
 });
 
+const noSubscription = () => () => {};
+
+/** False in the server HTML, true once the page's code runs in the browser. */
+const useHydrated = () =>
+  React.useSyncExternalStore(noSubscription, () => true, () => false);
+
 type LoginValues = z.infer<typeof loginSchema>;
 
 /**
@@ -41,6 +47,7 @@ type LoginValues = z.infer<typeof loginSchema>;
  */
 export function LoginForm() {
   const router = useRouter();
+  const hydrated = useHydrated();
   const {
     register,
     handleSubmit,
@@ -72,6 +79,7 @@ export function LoginForm() {
       <CardContent>
         <form
           id="login-form"
+          method="post"
           className="grid gap-4"
           onSubmit={handleSubmit(onSubmit)}
           noValidate
@@ -116,7 +124,7 @@ export function LoginForm() {
           type="submit"
           form="login-form"
           className="w-full"
-          disabled={isSubmitting}
+          disabled={!hydrated || isSubmitting}
         >
           {isSubmitting ? (
             <>

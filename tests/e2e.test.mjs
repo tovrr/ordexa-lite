@@ -94,6 +94,14 @@ test("login: page is served with the form, title and no-JS-validation attribute"
   assert.match(html, /Sign in/);
 });
 
+test("login: a plain form submit is answered with the sign-in page", { skip }, async () => {
+  // The exact header a browser sends: fetch() would add a charset by itself.
+  const headers = { "content-type": "application/x-www-form-urlencoded" };
+  const { res, html } = await get("/login", { method: "POST", headers, body: "email=&password=" });
+  assert.equal(res.status, 200);
+  assert.match(html, /id="login-form"/);
+});
+
 test("login: the sign-in page has no dashboard chrome", { skip }, async () => {
   const { html } = await get("/login");
   assert.doesNotMatch(html, /Recent Orders/);

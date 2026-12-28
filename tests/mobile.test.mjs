@@ -174,8 +174,9 @@ after(() => {
 });
 
 // Opens `route` in a fresh 375x812 touch-emulated tab, runs `fn` with an
-// `evaluate(expression)` helper, then closes the tab.
-async function withPage(route, fn, width = WIDTH) {
+// `evaluate(expression)` helper and the raw DevTools `cmd`, then closes the tab.
+// `scripts: false` loads the page without running its JavaScript.
+async function withPage(route, fn, width = WIDTH, { scripts = true } = {}) {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   const cmd = (m, p) => send(m, p, sessionId);
@@ -183,6 +184,7 @@ async function withPage(route, fn, width = WIDTH) {
     await cmd("Page.enable");
     await cmd("Emulation.setDeviceMetricsOverride", { width, height: HEIGHT, deviceScaleFactor: 2, mobile: true });
     await cmd("Emulation.setTouchEmulationEnabled", { enabled: true });
+    if (!scripts) await cmd("Emulation.setScriptExecutionDisabled", { value: true });
     await cmd("Page.navigate", { url: base + route });
     for (let i = 0; i < 100; i++) {
       const r = await cmd("Runtime.evaluate", { expression: "document.readyState === 'complete' && !!document.querySelector('h1, [data-slot=card-title]')", returnByValue: true });
@@ -195,7 +197,7 @@ async function withPage(route, fn, width = WIDTH) {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + " " + (r.exceptionDetails.exception?.description ?? ""));
       return r.result.value;
     };
-    return await fn(evaluate);
+    return await fn(evaluate, cmd);
   } finally {
     await send("Target.closeTarget", { targetId }).catch(() => {});
   }
@@ -521,6 +523,42 @@ test(`mobile ${WIDTH}px /: the unread dot sits on the bell`, { skip }, async () 
       return { x: (dot.left + dot.width / 2 - icon.left) / icon.width, y: (dot.top + dot.height / 2 - icon.top) / icon.height };
     })()`);
     assert.ok(d.x > 0.5 && d.x <= 1 && d.y >= 0 && d.y < 0.5, `dot centre at ${JSON.stringify(d)} of the bell icon`);
+  });
+});
+
+// Types into the sign-in form with real input events, then presses Enter.
+async function fillAndPressEnter(ev, cmd) {
+  for (const [id, text] of [["email", "you@company.com"], ["password", "12345678"]]) {
+    await ev(`document.getElementById('${id}').focus()`);
+    await cmd("Input.insertText", { text });
+  }
+  const key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+  await cmd("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", ...key });
+  await cmd("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+}
+const SUBMIT = `document.querySelector('button[form=login-form]')`;
+
+test(`mobile ${WIDTH}px /login: without JavaScript the form stays put`, { skip }, async () => {
+  await withPage("/login", async (ev, cmd) => {
+    assert.equal(await ev(`${SUBMIT}.disabled`), true);
+    await ev(`window.samePage = true`);
+    await fillAndPressEnter(ev, cmd);
+    await ev(`${SUBMIT}.click()`);
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.equal(await ev(`window.samePage`), true, "the page was left or reloaded");
+    assert.equal(await ev(`location.pathname + location.search`), "/login");
+    assert.equal(await ev(`document.getElementById('email').value`), "you@company.com");
+  }, WIDTH, { scripts: false });
+});
+
+test(`mobile ${WIDTH}px /login: with JavaScript the form signs in`, { skip }, async () => {
+  await withPage("/login", async (ev, cmd) => {
+    await waitFor(ev, `!${SUBMIT}.disabled`, "the active button");
+    assert.equal(await ev(`${SUBMIT}.textContent`), "Sign in");
+    await fillAndPressEnter(ev, cmd);
+    await waitFor(ev, `${SUBMIT}?.textContent === 'Signing in…'`, "the loading state");
+    await waitFor(ev, `location.pathname === '/'`, "the dashboard");
+    assert.equal(await ev(`location.search`), "");
   });
 });
 
