@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Bell } from "lucide-react";
 
-import { notifications } from "@/lib/mock-data";
+import { notifications as initialNotifications } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,10 +20,17 @@ import {
  * Header notifications bell.
  *
  * Reads from the `notifications` mock export; the unread indicator dot on
- * the trigger appears whenever at least one notification is unread. Wire
- * this to your real notification source by replacing the import.
+ * the trigger appears whenever at least one notification is unread. Selecting
+ * a notification marks it as read, until the page is reloaded. Wire this to
+ * your real notification source by replacing the import and `markAsRead`.
  */
 export function Notifications() {
+  const [notifications, setNotifications] =
+    React.useState(initialNotifications);
+  const markAsRead = (id: string) =>
+    setNotifications((current) =>
+      current.map((n) => (n.id === id ? { ...n, unread: false } : n))
+    );
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   return (
@@ -57,6 +64,7 @@ export function Notifications() {
             <DropdownMenuItem
               key={notification.id}
               className="flex items-start gap-3 py-2.5"
+              onSelect={() => markAsRead(notification.id)}
             >
               <span
                 className={cn(

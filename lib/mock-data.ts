@@ -122,11 +122,14 @@ function generateRevenueSeries(days: number, base: number): RevenuePoint[] {
   return points;
 }
 
+/** The one revenue series: every range below is its last days. */
+const revenueSeries = generateRevenueSeries(90, 1250);
+
 /** Revenue series per selectable range, consumed by the revenue chart. */
 export const revenueByRange: Record<ChartRange, RevenuePoint[]> = {
-  "7d": generateRevenueSeries(7, 1450),
-  "30d": generateRevenueSeries(30, 1380),
-  "90d": generateRevenueSeries(90, 1250),
+  "7d": revenueSeries.slice(-7),
+  "30d": revenueSeries.slice(-30),
+  "90d": revenueSeries,
 };
 
 /* -------------------------------------------------------------------------- */

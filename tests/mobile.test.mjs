@@ -405,7 +405,8 @@ test(`mobile ${WIDTH}px /: every order row action does something`, { skip }, asy
 });
 
 // What a visitor sees and what a screen reader is told must match the real row
-// order, after zero, one and two clicks, and the header must stay in place.
+// order, after zero to three clicks (the third restores the initial order), and
+// the header must stay in place.
 test(`mobile ${WIDTH}px /: the "Amount" header shows the sort state`, { skip }, async () => {
   const { orders } = await import("@/lib/mock-data.ts");
   const ids = (list) => list.map((o) => o.id);
@@ -439,6 +440,8 @@ test(`mobile ${WIDTH}px /: the "Amount" header shows the sort state`, { skip }, 
     assert.deepEqual(await read(), state("arrow-up", "ascending", ascending));
     await click("descending");
     assert.deepEqual(await read(), state("arrow-down", "descending", descending));
+    await click("none");
+    assert.deepEqual(await read(), initial);
   });
 });
 
@@ -463,6 +466,164 @@ test(`mobile ${WIDTH}px /: the sidebar drawer opens, fits and has ${MIN_TARGET}p
     assert.ok(m.targets.length > 3, `only ${m.targets.length} targets in the drawer`);
     assert.deepEqual(tooSmall(m.targets), []);
     assert.deepEqual(m.out, []);
+  });
+});
+
+const DRAWER_CLOSED = `!document.querySelector('[data-mobile=true]')`;
+
+test(`mobile ${WIDTH}px /: the sidebar drawer has a close button of its own`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await openDrawer(ev);
+    const boxes = await ev(`[...document.querySelectorAll('[data-mobile=true] :is(a, button)')].map((e) => {
+      const { left, top, right, bottom } = e.getBoundingClientRect();
+      return { label: e.textContent.trim(), left, top, right, bottom };
+    })`);
+    const close = boxes.find((b) => b.label === "Close");
+    assert.ok(close && close.right - close.left >= MIN_TARGET && close.bottom - close.top >= MIN_TARGET, `close button: ${JSON.stringify(close)}`);
+    const under = boxes.filter((b) => b !== close && b.right > b.left && b.left < close.right && b.right > close.left && b.top < close.bottom && b.bottom > close.top);
+    assert.deepEqual(under.map((b) => b.label), [], "targets under the close button");
+    await ev(`[...document.querySelectorAll('[data-mobile=true] button')].find((b) => b.textContent.trim() === 'Close').click()`);
+    await waitFor(ev, DRAWER_CLOSED, "the closed drawer");
+  });
+});
+
+test(`mobile ${WIDTH}px /: following a link closes the sidebar drawer`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await openDrawer(ev);
+    // Something that is not a link leaves it open.
+    await ev(`document.querySelector('[data-mobile=true] [data-sidebar=group-label]').click()`);
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(await ev(`document.querySelector('[data-mobile=true]')?.dataset.state`), "open");
+    await ev(`[...document.querySelectorAll('[data-mobile=true] a')].find((a) => a.textContent.trim() === 'Dashboard').click()`);
+    await waitFor(ev, DRAWER_CLOSED, "the closed drawer");
+  });
+});
+
+test(`mobile ${WIDTH}px /: the sidebar links are a <nav> with the current page marked`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await openDrawer(ev);
+    const nav = await ev(`(() => {
+      const navs = [...document.querySelectorAll('[data-mobile=true] nav')];
+      return {
+        navs: navs.length,
+        links: navs.flatMap((n) => [...n.querySelectorAll('a')]).length,
+        current: [...document.querySelectorAll('[aria-current]')].map((e) => [e.textContent.trim(), e.getAttribute('aria-current')]),
+      };
+    })()`);
+    assert.equal(nav.navs, 1);
+    assert.ok(nav.links > 1, `${nav.links} links in the <nav>`);
+    assert.deepEqual(nav.current, [["Dashboard", "page"]]);
+  });
+});
+
+test(`mobile ${WIDTH}px /: the palette's title and description are inside its dialog`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    await ev(`${button("Search...")}.click()`);
+    await waitFor(ev, `!!document.querySelector('[cmdk-item]')`, "the command palette");
+    const found = await ev(`(() => {
+      const dialog = document.querySelector('[role=dialog]');
+      const text = (attribute) => {
+        const e = document.getElementById(dialog.getAttribute(attribute));
+        return { text: e?.textContent, inside: dialog.contains(e) };
+      };
+      return { title: text('aria-labelledby'), description: text('aria-describedby') };
+    })()`);
+    assert.deepEqual(found, {
+      title: { text: "Command Palette", inside: true },
+      description: { text: "Search for a command to run...", inside: true },
+    });
+  });
+});
+
+test(`mobile ${WIDTH}px /: selecting a notification marks it as read`, { skip }, async () => {
+  const { notifications } = await import("@/lib/mock-data.ts");
+  const unread = notifications.flatMap((n, i) => (n.unread ? [i] : []));
+  assert.ok(unread.length > 1, "the demo data needs several unread notifications");
+  await withPage("/", async (ev) => {
+    const bell = button("Notifications (");
+    const label = (count) => `${bell}?.textContent.trim() === 'Notifications (${count} unread)'`;
+    const dots = `[...document.querySelectorAll('[role=menuitem]')].flatMap((e, i) => (e.querySelector('.bg-primary') ? [i] : []))`;
+    await waitFor(ev, label(unread.length), "the unread count");
+    for (let left = unread.length; left > 0; left--) {
+      await pressMenu(ev, bell);
+      await waitFor(ev, `!!document.querySelector('[role=menuitem]')`, "the notifications");
+      assert.deepEqual(await ev(dots), unread.slice(-left));
+      await ev(`document.querySelectorAll('[role=menuitem]')[${unread.at(-left)}].click()`);
+      await waitFor(ev, `!document.querySelector('[role=menuitem]')`, "the closed menu");
+      await waitFor(ev, label(left - 1), `the count of ${left - 1}`);
+    }
+    assert.equal(await ev(`!!${bell}.querySelector('span[aria-hidden]')`), false, "the dot is still on the bell");
+  });
+});
+
+// No clipboard outside https/localhost, and a browser may refuse the write.
+for (const [name, clipboard] of [
+  ["missing", "undefined"],
+  ["refusing", "{ writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) }"],
+]) {
+  test(`mobile ${WIDTH}px /: "Copy order ID" raises no error with a ${name} clipboard`, { skip }, async () => {
+    await withPage("/", async (ev) => {
+      await ev(`(() => {
+        window.failures = [];
+        addEventListener('error', (e) => window.failures.push(e.message));
+        addEventListener('unhandledrejection', (e) => window.failures.push(String(e.reason)));
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: ${clipboard} });
+      })()`);
+      await pressMenu(ev, button("Open actions for"));
+      await waitFor(ev, `!!document.querySelector('[role=menuitem]')`, "the row menu");
+      // Not offered when it cannot work at all.
+      assert.equal(await ev(`document.querySelector('[role=menuitem]').getAttribute('aria-disabled') === 'true'`), name === "missing");
+      await ev(`document.querySelector('[role=menuitem]').click()`);
+      await new Promise((r) => setTimeout(r, 500));
+      assert.deepEqual(await ev(`window.failures`), []);
+    });
+  });
+}
+
+// With Caps Lock on, the browser reports "K" and "B".
+test(`mobile ${WIDTH}px /: Ctrl/Cmd+K and Ctrl/Cmd+B work with Caps Lock on`, { skip }, async () => {
+  const press = (key, modifiers) =>
+    `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true, cancelable: true, ...${JSON.stringify(modifiers)} }))`;
+  for (const [key, opened] of [["K", "[cmdk-item]"], ["B", "[data-mobile=true]"]]) {
+    for (const modifier of ["ctrlKey", "metaKey"]) {
+      await withPage("/", async (ev) => {
+        // Ctrl+Shift+K and Ctrl+Shift+B belong to the browser.
+        await ev(press(key, { [modifier]: true, shiftKey: true }));
+        await new Promise((r) => setTimeout(r, 500));
+        assert.equal(await ev(`!!document.querySelector('${opened}')`), false, `${modifier}+Shift+${key}`);
+        await ev(press(key, { [modifier]: true }));
+        await waitFor(ev, `!!document.querySelector('${opened}')`, `${modifier}+${key}: ${opened}`);
+      });
+    }
+  }
+});
+
+test(`mobile ${WIDTH}px /: the "Revenue" header text is not squeezed by the range tabs`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    const lines = await ev(`(() => {
+      const e = [...document.querySelectorAll('[data-slot=card-description]')].find((d) => d.textContent.includes('total for the'));
+      return Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
+    })()`);
+    assert.equal(lines, 1, "lines of text under the title");
+  });
+});
+
+test(`mobile ${WIDTH}px /: the selected range tab controls the chart's panel`, { skip }, async () => {
+  await withPage("/", async (ev) => {
+    for (const label of ["30 days", "7 days", "90 days"]) {
+      const tab = `[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === '${label}')`;
+      await waitFor(
+        ev,
+        `(${tab}.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })), ${tab}.getAttribute('aria-selected') === 'true')`,
+        `the ${label} tab`,
+      );
+      const panel = await ev(`(() => {
+        const tab = ${tab};
+        const panel = document.getElementById(tab.getAttribute('aria-controls'));
+        return panel && { role: panel.getAttribute('role'), labelled: panel.getAttribute('aria-labelledby') === tab.id, chart: !!panel.querySelector('[data-slot=chart], [data-slot=skeleton]') };
+      })()`);
+      assert.deepEqual(panel, { role: "tabpanel", labelled: true, chart: true }, label);
+    }
   });
 });
 

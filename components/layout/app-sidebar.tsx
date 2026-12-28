@@ -73,30 +73,32 @@ export function AppSidebar({
       </SidebarHeader>
 
       <SidebarContent>
-        {menuConfig.sections.map((section, sectionIndex) => (
-          <SidebarGroup key={section.title ?? sectionIndex}>
-            {section.title ? (
-              <SidebarGroupLabel>{section.title}</SidebarGroupLabel>
-            ) : null}
-            <SidebarMenu>
-              {section.items.map((entry) =>
-                isNavGroup(entry) ? (
-                  <NavGroupItem
-                    key={entry.title}
-                    group={entry}
-                    pathname={pathname}
-                  />
-                ) : (
-                  <NavLinkItem
-                    key={entry.title}
-                    item={entry}
-                    pathname={pathname}
-                  />
-                )
-              )}
-            </SidebarMenu>
-          </SidebarGroup>
-        ))}
+        <nav className="flex flex-col gap-2">
+          {menuConfig.sections.map((section, sectionIndex) => (
+            <SidebarGroup key={section.title ?? sectionIndex}>
+              {section.title ? (
+                <SidebarGroupLabel>{section.title}</SidebarGroupLabel>
+              ) : null}
+              <SidebarMenu>
+                {section.items.map((entry) =>
+                  isNavGroup(entry) ? (
+                    <NavGroupItem
+                      key={entry.title}
+                      group={entry}
+                      pathname={pathname}
+                    />
+                  ) : (
+                    <NavLinkItem
+                      key={entry.title}
+                      item={entry}
+                      pathname={pathname}
+                    />
+                  )
+                )}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
+        </nav>
       </SidebarContent>
 
       <SidebarFooter>
@@ -117,6 +119,12 @@ function isActive(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** `aria-current` for a link: the page itself, or a page below it. */
+function ariaCurrent(href: string, pathname: string) {
+  if (href === pathname) return "page";
+  return isActive(href, pathname) ? "true" : undefined;
+}
+
 /** A plain sidebar link with icon, active state, and optional badge. */
 function NavLinkItem({
   item,
@@ -134,6 +142,7 @@ function NavLinkItem({
       >
         <Link
           href={item.href}
+          aria-current={ariaCurrent(item.href, pathname)}
           target={item.external ? "_blank" : undefined}
           rel={item.external ? "noreferrer" : undefined}
         >
@@ -182,7 +191,10 @@ function NavGroupItem({
                   asChild
                   isActive={isActive(sub.href, pathname)}
                 >
-                  <Link href={sub.href}>
+                  <Link
+                    href={sub.href}
+                    aria-current={ariaCurrent(sub.href, pathname)}
+                  >
                     <span>{sub.title}</span>
                     {sub.badge !== undefined ? (
                       <span className="text-muted-foreground ms-auto text-xs tabular-nums">

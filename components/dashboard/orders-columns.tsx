@@ -42,6 +42,31 @@ export const statusLabels: Record<OrderStatus, string> = {
   cancelled: "Cancelled",
 };
 
+/** Copies an order ID. The browser may refuse, e.g. when permission is denied. */
+async function copyOrderId(id: string) {
+  try {
+    await navigator.clipboard.writeText(id);
+  } catch (error) {
+    console.warn("The order ID could not be copied.", error);
+  }
+}
+
+/**
+ * Its own component so that `navigator` is only read once the menu is open,
+ * never on the server. Browsers expose no clipboard outside https and localhost.
+ */
+function CopyOrderIdItem({ id }: { id: string }) {
+  return (
+    <DropdownMenuItem
+      disabled={!navigator.clipboard}
+      onClick={() => copyOrderId(id)}
+    >
+      <Copy />
+      Copy order ID
+    </DropdownMenuItem>
+  );
+}
+
 /** Sort icon per state. All three are the same size, so the column never shifts. */
 const sortIcons = { asc: ArrowUp, desc: ArrowDown, none: ArrowUpDown };
 
@@ -108,7 +133,12 @@ export const recentOrdersColumns: ColumnDef<Order>[] = [
             variant="ghost"
             size="sm"
             className="-me-3 h-8"
-            onClick={() => column.toggleSorting(sorted === "asc")}
+            // Ascending, descending, then back to the initial order.
+            onClick={() =>
+              sorted === "desc"
+                ? column.clearSorting()
+                : column.toggleSorting(sorted === "asc")
+            }
           >
             Amount
             <SortIcon className="size-3.5" />
@@ -138,12 +168,7 @@ export const recentOrdersColumns: ColumnDef<Order>[] = [
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Actions</DropdownMenuLabel>
-              <DropdownMenuItem
-                onClick={() => navigator.clipboard.writeText(order.id)}
-              >
-                <Copy />
-                Copy order ID
-              </DropdownMenuItem>
+              <CopyOrderIdItem id={order.id} />
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

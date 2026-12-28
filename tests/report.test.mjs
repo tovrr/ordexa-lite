@@ -95,6 +95,14 @@ for (const range of ["7d", "30d", "90d"]) {
   });
 }
 
+// The ranges are views of one series: a day cannot have two amounts.
+test("revenue: the 7 and 30 day ranges are the end of the 90 day range", () => {
+  assert.equal(revenueByRange["90d"].length, 90);
+  for (const [range, days] of [["7d", 7], ["30d", 30]]) {
+    assert.deepEqual(revenueByRange[range], revenueByRange["90d"].slice(-days), range);
+  }
+});
+
 test("report: no data still gives the three header rows", () => {
   const csv = buildDashboardReport({ stats: [], revenue: [], orders: [], statusLabels });
   assert.deepEqual(sections(csv), [
