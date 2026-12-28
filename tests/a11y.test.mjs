@@ -121,3 +121,23 @@ test("icon-only header buttons expose a text alternative", async () => {
   assert.match(render(createElement(ThemeToggle)), /sr-only">Toggle theme/);
   assert.match(render(createElement(UserNav, { variant: "header" })), /sr-only">Open user menu/);
 });
+
+// --- Sort state (the clicks are covered in tests/mobile.test.mjs) ---
+test("orders table: only the column with a sort button has aria-sort", async () => {
+  const { DataTable } = await import("@/components/shared/data-table.tsx");
+  const { recentOrdersColumns } = await import("@/components/dashboard/orders-columns.tsx");
+  const { orders } = await import("@/lib/mock-data.ts");
+  const html = render(createElement(DataTable, { columns: recentOrdersColumns, data: orders }));
+  const heads = [...html.matchAll(/<th\b([^>]*)>(.*?)<\/th>/g)].map(([, attrs, body]) => ({
+    name: body.replace(/<[^>]+>/g, ""),
+    sort: attrs.match(/aria-sort="([^"]*)"/)?.[1] ?? null,
+    button: body.includes("<button"),
+  }));
+  assert.deepEqual(heads, [
+    { name: "Order", sort: null, button: false },
+    { name: "Customer", sort: null, button: false },
+    { name: "Status", sort: null, button: false },
+    { name: "Amount", sort: "none", button: true },
+    { name: "Actions", sort: null, button: false },
+  ]);
+});
