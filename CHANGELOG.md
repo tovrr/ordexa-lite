@@ -12,6 +12,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- README: the quickstart now asks for Node.js 22.12 or newer instead of 20.9, because `npm test` finds no tests on Node 20 (the quoted glob is not expanded there). A new test (`tests/node-version.test.mjs`) fails if the README and the CI workflow name different Node.js major versions. The comment in `config/menu.ts` now points to the "New page" row of the README's "Customizing" table, not to a section that does not exist.
 - The order row menu no longer offers "View details" and "Refund order", which did nothing; "Copy order ID" stays. The ⌘K palette no longer draws a "Pro" heading with nothing under it. README screenshots and banner no longer show the removed "General / Support" sidebar entries.
 - Entries and links that led to no page are removed: "Support" in the sidebar and ⌘K palette (with its now empty "General" section), "Profile" and "Settings" in the user menu, and "Forgot password?" and "Sign up" on the sign-in page. No text added. The link tests no longer accept `#`.
 - "Download report" did nothing. It now downloads a CSV built in the browser (also in the static export): the four KPIs, the revenue series of the range selected on the chart, and the recent orders (in their default order, whatever the table is sorted by). UTF-8 with BOM, quoted per RFC 4180, and text that a spreadsheet would run as a formula is prefixed with `'`.
