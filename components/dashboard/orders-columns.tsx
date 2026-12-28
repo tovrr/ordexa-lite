@@ -1,7 +1,7 @@
 "use client";
 
 import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
-import { ArrowUpDown, Copy, MoreHorizontal } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Copy, MoreHorizontal } from "lucide-react";
 
 import type { Order, OrderStatus } from "@/lib/mock-data";
 import { formatCurrency } from "@/lib/utils";
@@ -42,6 +42,9 @@ export const statusLabels: Record<OrderStatus, string> = {
   cancelled: "Cancelled",
 };
 
+/** Sort icon per state. All three are the same size, so the column never shifts. */
+const sortIcons = { asc: ArrowUp, desc: ArrowDown, none: ArrowUpDown };
+
 /**
  * Column set for the dashboard's "Recent Orders" card — sortable amount,
  * status badges, and a row actions menu.
@@ -50,6 +53,7 @@ export const recentOrdersColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "id",
     header: "Order",
+    enableSorting: false,
     cell: ({ row }) => (
       <span className="font-mono text-xs font-medium">
         {row.getValue("id")}
@@ -60,6 +64,7 @@ export const recentOrdersColumns: ColumnDef<Order>[] = [
     id: "customer",
     accessorFn: (order) => order.customer.name,
     header: "Customer",
+    enableSorting: false,
     cell: ({ row }) => {
       const { customer } = row.original;
       return (
@@ -82,6 +87,7 @@ export const recentOrdersColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "status",
     header: "Status",
+    enableSorting: false,
     cell: ({ row }) => {
       const status = row.getValue<OrderStatus>("status");
       return (
@@ -93,21 +99,23 @@ export const recentOrdersColumns: ColumnDef<Order>[] = [
   },
   {
     accessorKey: "amount",
-    header: ({ column }) => (
-      <div className="text-end">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="-me-3 h-8"
-          onClick={() =>
-            column.toggleSorting(column.getIsSorted() === "asc")
-          }
-        >
-          Amount
-          <ArrowUpDown className="size-3.5" />
-        </Button>
-      </div>
-    ),
+    header: ({ column }) => {
+      const sorted = column.getIsSorted();
+      const SortIcon = sortIcons[sorted || "none"];
+      return (
+        <div className="text-end">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-me-3 h-8"
+            onClick={() => column.toggleSorting(sorted === "asc")}
+          >
+            Amount
+            <SortIcon className="size-3.5" />
+          </Button>
+        </div>
+      );
+    },
     cell: ({ row }) => (
       <div className="text-end font-medium tabular-nums">
         {formatCurrency(row.getValue<number>("amount"))}

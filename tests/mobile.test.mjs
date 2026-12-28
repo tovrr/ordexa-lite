@@ -402,6 +402,44 @@ test(`mobile ${WIDTH}px /: every order row action does something`, { skip }, asy
   });
 });
 
+// What a visitor sees and what a screen reader is told must match the real row
+// order, after zero, one and two clicks, and the header must stay in place.
+test(`mobile ${WIDTH}px /: the "Amount" header shows the sort state`, { skip }, async () => {
+  const { orders } = await import("@/lib/mock-data.ts");
+  const ids = (list) => list.map((o) => o.id);
+  const ascending = orders.toSorted((a, b) => a.amount - b.amount);
+  const descending = orders.toSorted((a, b) => b.amount - a.amount);
+  await withPage("/", async (ev) => {
+    const read = () => ev(`(() => {
+      const th = [...document.querySelectorAll('th')].find((e) => e.textContent.trim() === 'Amount');
+      const b = th.querySelector('button');
+      const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.width, r.height].map((n) => Math.round(n * 10) / 10); };
+      return {
+        name: b.textContent.trim(),
+        icon: ['arrow-up-down', 'arrow-up', 'arrow-down'].find((n) => b.querySelector('svg').classList.contains('lucide-' + n)),
+        sort: th.getAttribute('aria-sort'),
+        others: [...document.querySelectorAll('th')].filter((e) => e !== th && e.hasAttribute('aria-sort')).length,
+        rows: [...document.querySelectorAll('tbody tr')].map((r) => r.cells[0].textContent.trim()),
+        boxes: { th: box(th), button: box(b), icon: box(b.querySelector('svg')) },
+      };
+    })()`);
+    const click = async (expected) => {
+      await ev(`${button("Amount")}.click()`);
+      await waitFor(ev, `!!document.querySelector('th[aria-sort=${expected}]')`, `aria-sort=${expected}`);
+    };
+
+    const initial = await read();
+    const { boxes } = initial;
+    assert.ok(boxes.button[2] >= MIN_TARGET, `the button is ${boxes.button[2]}px tall`);
+    const state = (icon, sort, list) => ({ name: "Amount", icon, sort, others: 0, rows: ids(list), boxes });
+    assert.deepEqual(initial, state("arrow-up-down", "none", orders));
+    await click("ascending");
+    assert.deepEqual(await read(), state("arrow-up", "ascending", ascending));
+    await click("descending");
+    assert.deepEqual(await read(), state("arrow-down", "descending", descending));
+  });
+});
+
 async function openDrawer(ev) {
   // The server renders the desktop sidebar; on a phone it goes away once the app
   // knows the width. A tap before that toggles the hidden desktop sidebar and no

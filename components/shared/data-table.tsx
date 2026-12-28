@@ -28,6 +28,9 @@ export interface DataTableProps<TData extends RowData, TValue> {
   emptyMessage?: string;
 }
 
+/** `aria-sort` value per sort state. */
+const ariaSort = { asc: "ascending", desc: "descending", none: "none" } as const;
+
 /**
  * Reusable, strictly-typed data table built on TanStack Table v9, with
  * sorting wired up out of the box.
@@ -37,6 +40,9 @@ export interface DataTableProps<TData extends RowData, TValue> {
  * ```tsx
  * <DataTable columns={yourColumns} data={yourRows} />
  * ```
+ *
+ * Sortable columns expose their state through `aria-sort`. Set
+ * `enableSorting: false` on a column whose header has no sort button.
  *
  * The full Ordexa template extends this same component with search,
  * composable faceted filters, column visibility, and pagination as opt-in
@@ -64,7 +70,14 @@ export function DataTable<TData extends RowData, TValue>({
         {table.getHeaderGroups().map((headerGroup) => (
           <TableRow key={headerGroup.id}>
             {headerGroup.headers.map((header) => (
-              <TableHead key={header.id}>
+              <TableHead
+                key={header.id}
+                aria-sort={
+                  !header.isPlaceholder && header.column.getCanSort()
+                    ? ariaSort[header.column.getIsSorted() || "none"]
+                    : undefined
+                }
+              >
                 {header.isPlaceholder
                   ? null
                   : flexRender(
