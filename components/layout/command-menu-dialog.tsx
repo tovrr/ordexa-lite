@@ -38,44 +38,51 @@ export function CommandMenuDialog({
       />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
-        {menuConfig.sections.map((section, index) => (
-          <CommandGroup
-            key={section.title ?? index}
-            heading={section.title}
-          >
-            {section.items.flatMap((entry) =>
-              !isNavGroup(entry) && entry.external
-                ? []
-                : isNavGroup(entry)
-                ? entry.items.map((sub) => (
-                    <CommandItem
-                      key={`${entry.title}-${sub.title}`}
-                      value={`${entry.title} ${sub.title}`}
-                      onSelect={() =>
-                        runCommand(() => router.push(sub.href))
-                      }
-                    >
-                      <entry.icon />
-                      <span>
-                        {entry.title} / {sub.title}
-                      </span>
-                    </CommandItem>
-                  ))
-                : [
-                    <CommandItem
-                      key={entry.title}
-                      value={entry.title}
-                      onSelect={() =>
-                        runCommand(() => router.push(entry.href))
-                      }
-                    >
-                      <entry.icon />
-                      <span>{entry.title}</span>
-                    </CommandItem>,
-                  ]
-            )}
-          </CommandGroup>
-        ))}
+        {menuConfig.sections.map((section, index) => {
+          // External entries (the Pro links) are not commands. A section made
+          // of them only gets no group: its heading would sit over nothing.
+          const entries = section.items.filter(
+            (entry) => isNavGroup(entry) || !entry.external
+          );
+          if (entries.length === 0) return null;
+
+          return (
+            <CommandGroup
+              key={section.title ?? index}
+              heading={section.title}
+            >
+              {entries.flatMap((entry) =>
+                isNavGroup(entry)
+                  ? entry.items.map((sub) => (
+                      <CommandItem
+                        key={`${entry.title}-${sub.title}`}
+                        value={`${entry.title} ${sub.title}`}
+                        onSelect={() =>
+                          runCommand(() => router.push(sub.href))
+                        }
+                      >
+                        <entry.icon />
+                        <span>
+                          {entry.title} / {sub.title}
+                        </span>
+                      </CommandItem>
+                    ))
+                  : [
+                      <CommandItem
+                        key={entry.title}
+                        value={entry.title}
+                        onSelect={() =>
+                          runCommand(() => router.push(entry.href))
+                        }
+                      >
+                        <entry.icon />
+                        <span>{entry.title}</span>
+                      </CommandItem>,
+                    ]
+              )}
+            </CommandGroup>
+          );
+        })}
       </CommandList>
     </CommandDialog>
   );

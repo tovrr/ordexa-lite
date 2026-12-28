@@ -316,7 +316,7 @@ const pressMenu = (ev, trigger) =>
 for (const [name, trigger, minTargets] of [
   ["theme", button("Toggle theme"), 3],
   ["user", button("Open user menu"), 1],
-  ["order row", button("Open actions for"), 3],
+  ["order row", button("Open actions for"), 1],
   ["notifications", button("Notifications ("), 1],
 ]) {
   test(`mobile ${WIDTH}px /: the ${name} menu has ${MIN_TARGET}px tap targets`, { skip }, async () => {
@@ -355,23 +355,50 @@ test(`mobile ${WIDTH}px /: the header user menu offers only "Log out"`, { skip }
   });
 });
 
-// Expected failure, older than this change: every "Pro" entry is external, so the
-// palette leaves them out but still draws their "Pro" heading over nothing.
-test(`mobile ${WIDTH}px /: the command palette has no empty group`, { skip, todo: "empty \"Pro\" heading in the palette" }, async () => {
+// Every "Pro" entry is external, so the palette leaves them all out: their
+// heading must go with them. Also after a search, and when nothing matches.
+test(`mobile ${WIDTH}px /: the command palette has no empty group`, { skip }, async () => {
   await withPage("/", async (ev) => {
     await ev(`${button("Search...")}.click()`);
     await waitFor(ev, `!!document.querySelector('[cmdk-item]')`, "the command palette");
-    assert.equal(await ev(`[...document.querySelectorAll('[cmdk-group]:not([hidden])')].filter((g) => !g.querySelector('[cmdk-item]')).length`), 0);
+    // cmdk keeps a filtered-out group in the page, hidden.
+    const headings = texts("[cmdk-group]:not([hidden]) [cmdk-group-heading]");
+    const type = (value) =>
+      ev(`(() => {
+        const input = document.querySelector('[cmdk-input]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+    assert.deepEqual(await ev(headings), ["Overview"]);
+
+    await type("zzz");
+    await waitFor(ev, `!!document.querySelector('[cmdk-empty]')`, "the empty result");
+    assert.deepEqual(await ev(headings), []);
+    assert.deepEqual(await ev(texts("[cmdk-item]")), []);
+
+    await type("dash");
+    await waitFor(ev, `!!document.querySelector('[cmdk-item]')`, "the matching entry");
+    assert.deepEqual(await ev(headings), ["Overview"]);
+    assert.deepEqual(await ev(texts("[cmdk-item]")), ["Dashboard"]);
   });
 });
 
-// Expected failure, out of this change's scope: "View details" and "Refund
-// order" are row actions that do nothing when chosen.
-test(`mobile ${WIDTH}px /: every order row action does something`, { skip, todo: "View details and Refund order have no action" }, async () => {
+// "Copy order ID" is the only row action the free version can carry out. The
+// clipboard is replaced in the page: headless Chromium has no real one to read.
+test(`mobile ${WIDTH}px /: every order row action does something`, { skip }, async () => {
+  const { orders } = await import("@/lib/mock-data.ts");
   await withPage("/", async (ev) => {
-    await pressMenu(ev, button("Open actions for"));
+    await ev(`(() => {
+      window.copied = [];
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copied.push(t); } } });
+    })()`);
+    // The second row, so that "always the first order" would be caught.
+    await pressMenu(ev, button(`Open actions for ${orders[1].id}`));
     await waitFor(ev, `!!document.querySelector('[role=menuitem]')`, "the row menu");
     assert.deepEqual(await ev(texts("[role=menuitem]")), ["Copy order ID"]);
+    await ev(`document.querySelector('[role=menuitem]').click()`);
+    await waitFor(ev, `!document.querySelector('[role=menuitem]')`, "the closed menu");
+    assert.deepEqual(await ev(`window.copied`), [orders[1].id]);
   });
 });
 

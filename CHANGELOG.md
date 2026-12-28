@@ -12,6 +12,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The order row menu no longer offers "View details" and "Refund order", which did nothing; "Copy order ID" stays. The ⌘K palette no longer draws a "Pro" heading with nothing under it. README screenshots and banner no longer show the removed "General / Support" sidebar entries.
 - Entries and links that led to no page are removed: "Support" in the sidebar and ⌘K palette (with its now empty "General" section), "Profile" and "Settings" in the user menu, and "Forgot password?" and "Sign up" on the sign-in page. No text added. The link tests no longer accept `#`.
 - "Download report" did nothing. It now downloads a CSV built in the browser (also in the static export): the four KPIs, the revenue series of the range selected on the chart, and the recent orders (in their default order, whatever the table is sorted by). UTF-8 with BOM, quoted per RFC 4180, and text that a spreadsheet would run as a formula is prefixed with `'`.
 - The page header's button skeleton is 44 px tall on mobile, like the button it stands for (it was 36 px). The mobile tests now fail if they measure a drawer that is not open, instead of measuring the whole page.
