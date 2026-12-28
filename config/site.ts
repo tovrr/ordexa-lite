@@ -12,7 +12,11 @@ export interface SiteConfig {
   name: string;
   /** Short tagline used for SEO metadata and the auth pages. */
   description: string;
-  /** Canonical production URL (used for Open Graph metadata). */
+  /**
+   * Canonical production URL (used for Open Graph metadata, the sitemap and
+   * robots.txt). For an export built with `BASE_PATH`, set the host here, e.g.
+   * `https://example.github.io`: the sitemap adds the path itself.
+   */
   url: string;
   /** External links surfaced in the UI. */
   links: {

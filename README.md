@@ -73,6 +73,9 @@ STATIC_EXPORT=1 npm run build   # writes the static site to ./out
 npx serve out                   # or any static file server, to preview it
 ```
 
+GitHub Pages serves a repository under `/<repo>/`: build with
+`STATIC_EXPORT=1 BASE_PATH=/<repo> npm run build`.
+
 `STATIC_EXPORT=1` switches on `output: "export"` (see `next.config.ts`).
 Without it, the build is the regular server build above. Differences in the
 static site: the sidebar always starts expanded (its saved state is read from
