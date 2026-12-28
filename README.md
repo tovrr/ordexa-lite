@@ -52,7 +52,7 @@ npm ci          # or `npm install`
 npm run dev
 ```
 
-Requires Node.js 20.9 or newer. Open [http://localhost:3000](http://localhost:3000)
+Requires Node.js 22.12 or newer. Open [http://localhost:3000](http://localhost:3000)
 (the dashboard is at `/`, the login page at `/login`). No env vars, no external
 services — it just runs.
 
