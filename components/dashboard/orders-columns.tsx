@@ -1,7 +1,7 @@
 "use client";
 
 import { type LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
-import { ArrowUpDown, Copy, Eye, MoreHorizontal, Undo2 } from "lucide-react";
+import { ArrowUpDown, Copy, MoreHorizontal } from "lucide-react";
 
 import type { Order, OrderStatus } from "@/lib/mock-data";
 import { formatCurrency } from "@/lib/utils";
@@ -13,7 +13,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -136,15 +135,6 @@ export const recentOrdersColumns: ColumnDef<Order>[] = [
               >
                 <Copy />
                 Copy order ID
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Eye />
-                View details
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive">
-                <Undo2 />
-                Refund order
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
