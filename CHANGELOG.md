@@ -12,6 +12,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The static export can be served under a path, as GitHub Pages does for a repository: `STATIC_EXPORT=1 BASE_PATH=/<repo> npm run build` prefixes links, assets, `sitemap.xml` and `robots.txt` (before, every stylesheet and script returned 404 there). Missing or extra slashes are corrected, any other invalid value stops the build with a message. Without the variable, the export is unchanged. Covered by `tests/base-path.test.mjs`, which builds and crawls both exports.
 - The order row menu no longer offers "View details" and "Refund order", which did nothing; "Copy order ID" stays. The ⌘K palette no longer draws a "Pro" heading with nothing under it. README screenshots and banner no longer show the removed "General / Support" sidebar entries.
 - Entries and links that led to no page are removed: "Support" in the sidebar and ⌘K palette (with its now empty "General" section), "Profile" and "Settings" in the user menu, and "Forgot password?" and "Sign up" on the sign-in page. No text added. The link tests no longer accept `#`.
 - "Download report" did nothing. It now downloads a CSV built in the browser (also in the static export): the four KPIs, the revenue series of the range selected on the chart, and the recent orders (in their default order, whatever the table is sorted by). UTF-8 with BOM, quoted per RFC 4180, and text that a spreadsheet would run as a formula is prefixed with `'`.
