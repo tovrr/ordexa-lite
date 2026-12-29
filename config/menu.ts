@@ -14,7 +14,7 @@
  *
  * The "Pro" section entries link to the full Ordexa template (set the URL
  * in `config/site.ts` → `links.pro`). Replace them with your own pages as
- * you build — see the README's "Adding a page" walkthrough.
+ * you build — see the "New page" row of the README's "Customizing" table.
  */
 import {
   BarChart3,

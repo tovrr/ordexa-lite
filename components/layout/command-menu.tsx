@@ -41,7 +41,12 @@ export function CommandMenu() {
   // Global keyboard shortcut: ⌘K (macOS) / Ctrl+K (Windows, Linux).
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+      // Caps Lock reports "K"; with Shift, the shortcut is the browser's own.
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === "k"
+      ) {
         e.preventDefault();
         toggle((open) => !open);
       }

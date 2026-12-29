@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { loginSchema } from "@/components/auth/login-form.tsx";
+import { LoginForm, loginSchema } from "@/components/auth/login-form.tsx";
 
 const resolver = zodResolver(loginSchema);
 const run = (values) => resolver(values, undefined, { fields: {}, shouldUseNativeValidation: false });
@@ -27,4 +30,14 @@ test("malformed email is rejected, password is independent", async () => {
 test("7-character password is rejected, 8 accepted", async () => {
   assert.ok((await run({ email: "a@b.co", password: "1234567" })).errors.password);
   assert.deepEqual((await run({ email: "a@b.co", password: "12345678" })).errors, {});
+});
+
+test("the server HTML has an explicit submit method and an inactive button", () => {
+  const html = renderToStaticMarkup(
+    createElement(AppRouterContext.Provider, { value: { push() {} } }, createElement(LoginForm)),
+  );
+  assert.match(html.match(/<form\b[^>]*>/)[0], / method="post"/);
+  const submit = html.match(/<button\b[^>]*type="submit"[^>]*>/)[0];
+  assert.match(submit, / form="login-form"/);
+  assert.match(submit, / disabled=""/);
 });

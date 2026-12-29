@@ -52,7 +52,7 @@ npm ci          # or `npm install`
 npm run dev
 ```
 
-Requires Node.js 20.9 or newer. Open [http://localhost:3000](http://localhost:3000)
+Requires Node.js 22.12 or newer. Open [http://localhost:3000](http://localhost:3000)
 (the dashboard is at `/`, the login page at `/login`). No env vars, no external
 services — it just runs.
 
@@ -72,6 +72,9 @@ from any static host (Netlify, GitHub Pages, S3, `python3 -m http.server`):
 STATIC_EXPORT=1 npm run build   # writes the static site to ./out
 npx serve out                   # or any static file server, to preview it
 ```
+
+GitHub Pages serves a repository under `/<repo>/`: build with
+`STATIC_EXPORT=1 BASE_PATH=/<repo> npm run build`.
 
 `STATIC_EXPORT=1` switches on `output: "export"` (see `next.config.ts`).
 Without it, the build is the regular server build above. Differences in the

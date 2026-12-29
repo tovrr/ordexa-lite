@@ -18,7 +18,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 import { useChartRange } from "@/components/dashboard/chart-range";
 
 /**
@@ -58,18 +63,16 @@ export function RevenueChart() {
   );
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <CardTitle>Revenue</CardTitle>
-        <CardDescription>
-          {formatCurrency(total, { maximumFractionDigits: 0 })} total for the
-          last {ranges.find((r) => r.value === range)?.label}
-        </CardDescription>
-        <CardAction>
-          <Tabs
-            value={range}
-            onValueChange={(value) => setRange(value as ChartRange)}
-          >
+    <Tabs value={range} onValueChange={(value) => setRange(value as ChartRange)}>
+      <Card>
+        {/* Below `sm` the tabs go under the text, which they would squeeze. */}
+        <CardHeader className="border-b max-sm:has-data-[slot=card-action]:grid-cols-1">
+          <CardTitle>Revenue</CardTitle>
+          <CardDescription>
+            {formatCurrency(total, { maximumFractionDigits: 0 })} total for the
+            last {ranges.find((r) => r.value === range)?.label}
+          </CardDescription>
+          <CardAction className="max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:mt-1.5 max-sm:justify-self-start">
             <TabsList>
               {ranges.map((r) => (
                 <TabsTrigger key={r.value} value={r.value}>
@@ -77,12 +80,16 @@ export function RevenueChart() {
                 </TabsTrigger>
               ))}
             </TabsList>
-          </Tabs>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="pt-6">
-        <RevenueChartPlot data={data} />
-      </CardContent>
-    </Card>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="pt-6">
+          {/* One panel that follows the range, so the plot is not remounted.
+              Not a tab stop itself: the plot inside already is one. */}
+          <TabsContent value={range} tabIndex={undefined}>
+            <RevenueChartPlot data={data} />
+          </TabsContent>
+        </CardContent>
+      </Card>
+    </Tabs>
   );
 }
